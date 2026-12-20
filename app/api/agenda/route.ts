@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { disponibilidade, isoDia } from "@/lib/agenda";
+import { isoDia } from "@/lib/agenda";
 import { crm, crmOn } from "@/lib/crm";
 
 // Horas livres da equipa (vêm da agenda do CRM). ?desde=AAAA-MM-DD
@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   if (diff < -2 || diff > 60) return NextResponse.json({ ok: false, error: "desde" }, { status: 400 });
 
   const headers = { "Cache-Control": "no-store" };
-  if (!crmOn()) return NextResponse.json({ ok: true, exemplo: true, dias: disponibilidade(desde) }, { headers });
+  if (!crmOn()) return NextResponse.json({ ok: false, error: "crm" }, { status: 503, headers });
 
   try {
     const r = await crm(`?desde=${desde}`);
