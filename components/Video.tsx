@@ -3,8 +3,10 @@
 import { useRef, useState } from "react";
 import { UNLOCK_AT, useFunnel } from "./FunnelProvider";
 
-// VSL de produção (otimizado para web). Capa em public/vsl-capa.jpg.
-const VIDEO_SRC: string | null = "/vsl.mp4";
+// VSL de produção. Em produção o ficheiro fica no Vercel Blob:
+// define NEXT_PUBLIC_VSL_URL com o URL do Blob. Local usa public/vsl.mp4.
+// Capa em public/vsl-capa.jpg.
+const VIDEO_SRC: string | null = process.env.NEXT_PUBLIC_VSL_URL || "/vsl.mp4";
 
 // Ícone de play (triângulo cheio).
 function PlayIcon() {
