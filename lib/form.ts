@@ -26,7 +26,9 @@ export type Step = {
 
 export const VALOR_MIN = 30000;
 export const VALOR_MIN_TERRENO = 5000;
-export const VALOR_MAX = 400000;
+// Sem limite máximo: a pessoa pode pedir o valor que quiser, escrevendo-o.
+// A barra deslizante vai só até aqui; acima disto, escreve-se à mão.
+export const VALOR_BARRA = 500000;
 
 // Mínimo que aceitamos, mais baixo para terrenos (rústicos valem muitas vezes menos).
 export const valorMin = (a: Answers) => (isTerreno(a) ? VALOR_MIN_TERRENO : VALOR_MIN);
@@ -122,31 +124,6 @@ export const STEPS: Step[] = [
     }],
   },
 
-  {
-    id: "dono",
-    title: "É o proprietário?",
-    fields: [{
-      k: "dono", type: "one", opts: [
-        { v: "Sim, sou o único proprietário" },
-        { v: "Sim, com outras pessoas (casal, herdeiros)" },
-        { v: "Represento o proprietário (procuração)" },
-        { v: "Não", stop: "Precisamos de falar com o proprietário ou com quem o representa." },
-      ],
-    }],
-  },
-  {
-    id: "acordo",
-    title: "Todos os proprietários querem vender?",
-    hint: "Para vender, todos têm de assinar.",
-    when: (a) => a.dono === "Sim, com outras pessoas (casal, herdeiros)",
-    fields: [{
-      k: "acordo", type: "one", opts: [
-        { v: "Sim, estamos todos de acordo" },
-        { v: "Ainda estamos a decidir", stop: "Quando estiverem todos de acordo, voltamos a falar. Assim ninguém perde tempo." },
-      ],
-    }],
-  },
-
   // ---- Casa: estado ----
   {
     id: "estado",
@@ -224,7 +201,6 @@ export const STEPS: Step[] = [
     fields: [
       { k: "nome", type: "text", label: "Nome completo", auto: "name", min: 5 },
       { k: "tel", type: "tel", label: "Telemóvel (WhatsApp)" },
-      { k: "email", type: "email", label: "E-mail" },
       { k: "hora", type: "one", cols: 3, label: "Melhor hora para ligar", opts: [{ v: "Manhã" }, { v: "Tarde" }, { v: "Fim do dia" }] },
     ],
   },
@@ -238,10 +214,6 @@ export const digits = (v: unknown) => str(v).replace(/\D/g, "");
 /** Motivo para parar, se a resposta escolhida for uma das que não aceitamos. */
 export function stopReason(f: Field, a: Answers): string | null {
   if (f.type === "one") return f.opts.find((o) => o.v === a[f.k])?.stop ?? null;
-  if (f.type === "money") {
-    const n = Number(digits(a[f.k]));
-    if (n > VALOR_MAX) return "Neste momento trabalhamos até 400 000 €.";
-  }
   return null;
 }
 
@@ -252,7 +224,7 @@ export function fieldOk(f: Field, a: Answers): boolean {
     case "one": return f.opts.some((o) => o.v === v);
     case "many": return Array.isArray(v) && v.length > 0 && v.every((x) => f.opts.some((o) => o.v === x));
     case "text": { const s = str(v); return s.length >= (f.min ?? 2) && s.length < 160; }
-    case "money": { const n = Number(digits(v)); return n >= valorMin(a) && n <= VALOR_MAX; }
+    case "money": { const n = Number(digits(v)); return n >= valorMin(a); }
     case "tel": return /^[29]\d{8}$/.test(digits(v));
     case "email": return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(str(v)) && str(v).length < 160;
     case "check": return v === "sim";
@@ -263,7 +235,7 @@ export const fieldMsg: Record<Field["type"], string> = {
   one: "Escolha uma opção.",
   many: "Escolha pelo menos uma opção.",
   text: "Preencha este campo.",
-  money: "Indique um valor entre 30 000 € e 400 000 €.",
+  money: "Indique o valor que quer receber.",
   tel: "Número português com 9 dígitos.",
   email: "Escreva um e-mail válido.",
   check: "Precisamos desta confirmação.",

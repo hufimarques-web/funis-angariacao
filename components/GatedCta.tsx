@@ -6,12 +6,12 @@ import { Arrow } from "./ui";
 
 // "Candidatar o meu imóvel" só abre depois de 30 s de vídeo vistos.
 export default function GatedCta({ label = "Candidatar o meu imóvel" }: { label?: string }) {
-  const { watched, unlocked } = useFunnel();
+  const { watched, unlocked, base } = useFunnel();
 
   if (unlocked) {
     return (
       <>
-        <Link href="/candidatura" scroll={false} className="cta">
+        <Link href={`${base}/candidatura`} scroll={false} className="cta">
           {label} <Arrow />
         </Link>
         <span className="micro">Candidatura em 3 minutos</span>

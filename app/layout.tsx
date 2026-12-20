@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Inter, Inter_Tight } from "next/font/google";
-import { FunnelProvider } from "@/components/FunnelProvider";
 import { Motion } from "@/components/Motion";
 import "./globals.css";
 
@@ -9,18 +8,29 @@ const display = Inter_Tight({ subsets: ["latin"], variable: "--font-display", di
 const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-serif", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Venda líquida · Qamar Properties",
-  description: "Diga quanto quer receber. Trazemos mais de 3 propostas em 30 dias. Região de Aveiro.",
+  title: "Qamar Properties",
+  description: "Funis da Qamar Properties — Região de Aveiro.",
 };
 
-export const viewport: Viewport = { themeColor: "#0B1320", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#17110C", width: "device-width", initialScale: 1 };
+
+// Dados estruturados (AEO) — identidade da marca e interligação ao grupo.
+const orgJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "RealEstateAgent",
+  name: "Qamar Properties",
+  url: "https://www.qamar.pt",
+  areaServed: "Região de Aveiro, Portugal",
+  sameAs: ["https://www.grupofreitasrenovacoes.pt"],
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-PT" className={`${sans.variable} ${display.variable} ${serif.variable}`}>
       <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
         <Motion />
-        <FunnelProvider>{children}</FunnelProvider>
+        {children}
       </body>
     </html>
   );

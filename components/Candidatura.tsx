@@ -4,18 +4,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { WHATSAPP, eur } from "@/lib/content";
 import {
-  type Answers, type Field, VALOR_MAX,
+  type Answers, type Field, VALOR_BARRA,
   digits, fieldMsg, fieldOk, stopReason, visibleSteps, valorMin,
 } from "@/lib/form";
 import { useFunnel } from "./FunnelProvider";
 import { Arrow } from "./ui";
 
-const SAVE = "qamar-candidatura";
-
 // Passo 3 · Candidatura, uma pergunta de cada vez (abre por cima da oferta).
 export default function Candidatura() {
   const router = useRouter();
-  const { setLead, unlocked, ready } = useFunnel();
+  const { setLead, unlocked, ready, base } = useFunnel();
+  const SAVE = `qamar-candidatura:${base}`;
 
   const [a, setA] = useState<Answers>({});
   const [idx, setIdx] = useState(0);
@@ -38,12 +37,12 @@ export default function Candidatura() {
   const step = steps[i];
   const last = i === steps.length - 1;
 
-  const close = () => router.push("/", { scroll: false });
+  const close = () => router.push(base, { scroll: false });
 
   // Só entra quem já viu 30 s do vídeo.
   useEffect(() => {
-    if (ready && !unlocked) router.replace("/");
-  }, [ready, unlocked, router]);
+    if (ready && !unlocked) router.replace(base);
+  }, [ready, unlocked, router, base]);
 
   // Retoma onde ficou, se fechar e voltar a abrir.
   useEffect(() => {
@@ -59,14 +58,14 @@ export default function Candidatura() {
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && router.push("/", { scroll: false });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && router.push(base, { scroll: false });
     document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
       document.removeEventListener("keydown", onKey);
       window.clearTimeout(timer.current);
     };
-  }, [router]);
+  }, [router, base]);
 
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });
@@ -132,7 +131,7 @@ export default function Candidatura() {
   async function submit() {
     setSending(true);
     setSendError(false);
-    const body = { ...a, tel: digits(a.tel), valor: digits(a.valor) };
+    const body = { ...a, funil: base.replace(/^\//, ""), tel: digits(a.tel), valor: digits(a.valor) };
     try {
       const r = await fetch("/api/candidatura", {
         method: "POST",
@@ -145,7 +144,7 @@ export default function Candidatura() {
       setLead({ ...body, nome: String(a.nome).trim(), tel: digits(a.tel), concelho: String(a.concelho), ref: typeof j.ref === "string" ? j.ref : "" });
       sessionStorage.removeItem(SAVE);
       setSent(true);
-      timer.current = window.setTimeout(() => router.push("/marcacao"), 1500);
+      timer.current = window.setTimeout(() => router.push(`${base}/marcacao`), 1500);
     } catch {
       setSendError(true);
       setSending(false);
@@ -158,7 +157,7 @@ export default function Candidatura() {
   const vMinTxt = `${vMin.toLocaleString("pt-PT").replace(/\./g, " ")} €`;
 
   function renderField(f: Field, fi: number) {
-    const msg = f.type === "money" ? `Indique um valor entre ${vMinTxt} e 400 000 €.` : fieldMsg[f.type];
+    const msg = f.type === "money" ? `Indique o valor que quer receber (a partir de ${vMinTxt}).` : fieldMsg[f.type];
     const err = bad(f) && <div className="werr" role="alert">{msg}</div>;
     const label = "label" in f && f.label && f.type !== "check" ? <div className="wlab">{f.label}</div> : null;
 
@@ -199,18 +198,19 @@ export default function Candidatura() {
             <input
               id="valor" aria-label="Valor que quer receber" inputMode="numeric" placeholder="200 000"
               value={shown} autoFocus
-              onChange={(e) => set(f.k, digits(e.target.value).slice(0, 7))}
+              onChange={(e) => set(f.k, digits(e.target.value).slice(0, 9))}
             />
             <span>€</span>
           </div>
           <input
-            className="mrange" type="range" min={vMin} max={VALOR_MAX} step={5000}
-            value={Math.min(Math.max(valorN || 200000, vMin), VALOR_MAX)}
+            className="mrange" type="range" min={vMin} max={VALOR_BARRA} step={5000}
+            value={Math.min(Math.max(valorN || 200000, vMin), VALOR_BARRA)}
             aria-label="Ajustar valor"
             onChange={(e) => set(f.k, e.target.value)}
           />
-          <div className="mscale"><span>{vMinTxt}</span><span>400 000 €</span></div>
-          {valorN >= vMin && valorN <= VALOR_MAX && (
+          <div className="mscale"><span>{vMinTxt}</span><span>500 000 €+</span></div>
+          <p className="mmore">Quer pedir mais de 500 000 €? Escreva o valor em cima — não há limite.</p>
+          {valorN >= vMin && (
             <div className="mnote" key={valorN > 0 ? "on" : "off"}>
               Se vendermos por {eur(valorN)}, recebe {eur(valorN)} e nós ganhamos 0 €.
             </div>

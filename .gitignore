@@ -8,3 +8,6 @@ next-env.d.ts
 npm-debug.log*
 # capturas de ecrã feitas durante o desenvolvimento
 screenshots-mobile/
+
+# vídeo VSL grande — alojado fora do repo (GitHub limita a 100 MB)
+public/vsl.mp4

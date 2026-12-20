@@ -1,9 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import type { IconName } from "@/lib/content";
+import { useFunnel } from "./FunnelProvider";
 
 export function Logo() {
+  const { base } = useFunnel();
   return (
-    <Link href="/" className="logo" aria-label="Qamar Properties">
+    <Link href={base} className="logo" aria-label="Qamar Properties">
       <b>QAMAR</b>
       <i />
       <small>PROPERTIES</small>
@@ -55,8 +59,9 @@ export function StepCards({ items }: { items: { title: string; text: string }[] 
 }
 
 export function CtaLink({ children = "Candidatar o meu imóvel" }: { children?: React.ReactNode }) {
+  const { base } = useFunnel();
   return (
-    <Link href="/candidatura" scroll={false} className="cta">
+    <Link href={`${base}/candidatura`} scroll={false} className="cta">
       {children} <Arrow />
     </Link>
   );

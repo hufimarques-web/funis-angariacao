@@ -1,19 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { UNLOCK_AT, useFunnel } from "./FunnelProvider";
 
-// Quando o VSL estiver gravado, ponha o ficheiro em public/vsl.mp4
-// (e a capa em public/vsl-capa.jpg) e mude VIDEO_SRC.
-const VIDEO_SRC: string | null = null; // ex.: "/vsl.mp4"
+// VSL de produção (otimizado para web). Capa em public/vsl-capa.jpg.
+const VIDEO_SRC: string | null = "/vsl.mp4";
+
+// Ícone de play (triângulo cheio).
+function PlayIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 4.5 20 12 7 19.5Z" />
+    </svg>
+  );
+}
 
 export default function Video() {
   const { addWatched, watched, unlocked } = useFunnel();
   const [started, setStarted] = useState(false);
-  const [demoPlaying, setDemoPlaying] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const vref = useRef<HTMLVideoElement>(null);
   const last = useRef<number | null>(null);
+  const maxT = useRef(0); // ponto mais à frente já visto (não deixa saltar para além disto)
 
-  // Vídeo real: conta só o tempo que corre de facto (saltar para a frente não conta).
+  // Conta só o tempo que corre de facto e regista o ponto máximo visto.
   function onTime(e: React.SyntheticEvent<HTMLVideoElement>) {
     const t = e.currentTarget.currentTime;
     if (last.current != null) {
@@ -21,68 +31,60 @@ export default function Video() {
       if (d > 0 && d < 1.5) addWatched(d);
     }
     last.current = t;
+    if (t > maxT.current) maxT.current = t;
   }
 
-  // Sem vídeo ainda: simula a reprodução para se poder testar o bloqueio.
-  useEffect(() => {
-    if (VIDEO_SRC || !demoPlaying) return;
-    const id = setInterval(() => addWatched(0.25), 250);
-    return () => clearInterval(id);
-  }, [demoPlaying, addWatched]);
+  // Estilo VSL: não se pode andar para a frente. Saltar à frente volta ao ponto já visto.
+  function noSkip(e: React.SyntheticEvent<HTMLVideoElement>) {
+    const v = e.currentTarget;
+    if (v.currentTime > maxT.current + 0.6) {
+      v.currentTime = maxT.current;
+    }
+  }
 
+  function toggle() {
+    const v = vref.current;
+    if (!v) return;
+    if (v.paused) v.play().catch(() => {});
+    else v.pause();
+  }
+
+  // Vídeo a correr.
   if (started && VIDEO_SRC) {
+    const left = Math.max(0, Math.ceil(UNLOCK_AT - watched));
     return (
-      <div className="video">
+      <div className="video vsl" onClick={toggle} role="button" aria-label={playing ? "Pausar o vídeo" : "Reproduzir o vídeo"}>
         <video
+          ref={vref}
           src={VIDEO_SRC}
-          controls
           autoPlay
           playsInline
           poster="/vsl-capa.jpg"
           onTimeUpdate={onTime}
-          onSeeking={() => (last.current = null)}
+          onSeeking={noSkip}
+          onSeeked={noSkip}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
         />
+        {!playing && <span className="vplay" aria-hidden="true"><PlayIcon /></span>}
+        {!unlocked && <span className="vlockcap">A candidatura abre dentro de {left}s</span>}
       </div>
     );
   }
 
-  const demo = started && !VIDEO_SRC;
-  const pct = Math.round((watched / UNLOCK_AT) * 100);
-
+  // Antes de arrancar: capa + botão de play grande.
   return (
     <button
-      className="video"
+      className="video poster"
       type="button"
-      onClick={() => {
-        setStarted(true);
-        setDemoPlaying((p) => !p);
-      }}
-      aria-label={demoPlaying ? "Pausar o vídeo" : "Ver o vídeo da oferta com som"}
+      onClick={() => setStarted(true)}
+      aria-label="Ver o vídeo da oferta com som"
     >
-      <svg className="plus3" viewBox="0 0 450 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs>
-          <linearGradient id="lg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#F9F7F2" stopOpacity=".6" />
-            <stop offset="1" stopColor="#F9F7F2" stopOpacity=".15" />
-          </linearGradient>
-        </defs>
-        <text x="225" y="500" textAnchor="middle" fontFamily="Georgia, serif" fontSize="300" fill="none" stroke="url(#lg)" strokeWidth="1.2">
-          +3
-        </text>
-      </svg>
-      <span className="note">{demo ? "Pré-visualização · o VSL entra aqui" : "Vídeo a gravar · 3 min"}</span>
-      <span className="play" aria-hidden="true">
-        {demoPlaying ? (
-          <svg width="20" height="22" viewBox="0 0 20 22"><path d="M5 2v18M15 2v18" stroke="#F9F7F2" strokeWidth="1.6" /></svg>
-        ) : (
-          <svg width="22" height="24" viewBox="0 0 22 24"><path d="M2 1.5 20 12 2 22.5Z" fill="none" stroke="#F9F7F2" strokeWidth="1.4" /></svg>
-        )}
-      </span>
-      {demo ? (
-        <span className="vbar" aria-hidden="true"><i style={{ width: `${unlocked ? 100 : pct}%` }} /></span>
-      ) : (
-        <span className="cap">Toque para ver com som</span>
-      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="vposter" src="/vsl-capa.jpg" alt="" aria-hidden="true" />
+      <span className="vplay" aria-hidden="true"><PlayIcon /></span>
+      <span className="cap">Toque para ver com som</span>
     </button>
   );
 }

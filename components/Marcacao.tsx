@@ -18,7 +18,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // Passo 4 · Marcação da avaliação, com a agenda da equipa.
 export default function Marcacao() {
   const router = useRouter();
-  const { lead, setBooking } = useFunnel();
+  const { lead, setBooking, base } = useFunnel();
 
   const [dias, setDias] = useState<Dia[] | null>(null);
   const [erro, setErro] = useState(false);
@@ -116,7 +116,7 @@ export default function Marcacao() {
       const d = fromKey(dia);
       setBooking({ kind: "visita", when: `${cap(DIAS[d.getDay()])}, ${d.getDate()}/${d.getMonth() + 1} · ${hora}` });
       setState("done");
-      window.setTimeout(() => router.push("/confirmacao"), 1400);
+      window.setTimeout(() => router.push(`${base}/confirmacao`), 1400);
     } catch {
       setState("idle");
       setErro(true);
@@ -125,7 +125,7 @@ export default function Marcacao() {
 
   function ligar() {
     setBooking({ kind: "chamada" });
-    router.push("/confirmacao");
+    router.push(`${base}/confirmacao`);
   }
 
   const first = lead?.nome?.split(" ")[0];

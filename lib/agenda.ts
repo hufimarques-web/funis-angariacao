@@ -8,9 +8,9 @@ export type Dia = { data: string; fechado: boolean; slots: Slot[] };
 
 export const DIAS_A_MOSTRAR = 28;
 
-// Horário das avaliações.
-const SEMANA = ["09:30", "11:00", "14:30", "16:00", "17:30"];
-const SABADO = ["10:00", "11:30", "15:00"];
+// Horário das avaliações. Reforçado à tarde e à noite (muitos só podem depois do trabalho).
+const SEMANA = ["09:30", "11:00", "14:30", "16:00", "17:30", "18:30", "19:30", "20:30", "21:30"];
+const SABADO = ["10:00", "11:30", "15:00", "16:30", "18:00", "19:30"];
 
 // Feriados nacionais (fechado).
 const FERIADOS = new Set([
