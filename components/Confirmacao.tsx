@@ -7,9 +7,14 @@ import { Parcerias } from "./Parcerias";
 
 // Passo 5 · Avaliação + contrato
 export default function Confirmacao() {
-  const { lead, booking } = useFunnel();
-  const call = booking?.kind === "chamada";
-  const where = lead?.concelho && lead.concelho !== "Outro concelho" ? lead.concelho : "Na sua casa";
+  const { lead, booking, ready, base } = useFunnel();
+  if (!ready) return <main className="col booked" role="status">A verificar o pedido…</main>;
+  if (!booking) return <main className="col booked">
+    <h1 className="grad h1s">Sem confirmação nesta sessão.</h1>
+    <a className="cta" href={`${base}/marcacao`}>Voltar à agenda</a>
+  </main>;
+  const call = booking.kind === "chamada";
+  const where = lead?.concelho && lead.concelho !== "Outro concelho" ? lead.concelho : "No seu imóvel";
 
   return (
     <>
@@ -19,10 +24,10 @@ export default function Confirmacao() {
           <i>✓</i>
           <span>{call ? "Pedido de chamada recebido" : "Avaliação marcada"}</span>
         </div>
-        <h1 className="grad h1s">{call ? "Ligamos-lhe ainda hoje." : "Até breve, na sua casa."}</h1>
+        <h1 className="grad h1s">{call ? "Ligamos-lhe ainda hoje." : "Até breve, no seu imóvel."}</h1>
         <div className="card glass">
           <small>{call ? "Chamada da equipa" : "Avaliação presencial"}</small>
-          <b>{call ? "Ligamos-lhe hoje" : booking?.kind === "visita" ? booking.when : "Sábado · 10:00"}</b>
+          <b>{call ? "Ligamos-lhe hoje" : booking.when}</b>
           <p>{call ? "Combinamos a avaliação ao telefone." : `${where} · enviamos a confirmação por WhatsApp`}</p>
         </div>
       </header>
