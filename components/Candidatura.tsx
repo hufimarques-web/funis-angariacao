@@ -13,7 +13,7 @@ import { Arrow } from "./ui";
 // Passo 3 · Candidatura, uma pergunta de cada vez (abre por cima da oferta).
 export default function Candidatura() {
   const router = useRouter();
-  const { setLead, unlocked, ready, base } = useFunnel();
+  const { setLead, unlocked, ready, base, campaign } = useFunnel();
   const SAVE = `qamar-candidatura:${base}`;
 
   const [a, setA] = useState<Answers>({});
@@ -53,7 +53,7 @@ export default function Candidatura() {
     setLoaded(true);
   }, []);
   useEffect(() => {
-    if (loaded && !sent) sessionStorage.setItem(SAVE, JSON.stringify({ a, idx: i }));
+    if (loaded && !sent) { try { sessionStorage.setItem(SAVE, JSON.stringify({ a, idx: i })); } catch {} }
   }, [a, i, loaded, sent]);
 
   useEffect(() => {
@@ -136,13 +136,14 @@ export default function Candidatura() {
       const r = await fetch("/api/candidatura", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, ...campaign, videoDesbloqueado: unlocked }),
       });
       if (!r.ok) throw new Error();
       const j = await r.json().catch(() => ({}));
+      if (j.ok !== true || typeof j.ref !== "string" || !j.ref) throw new Error();
       // `ref` é o número da angariação no CRM, para a marcação ficar ligada a ela.
       setLead({ ...body, nome: String(a.nome).trim(), tel: digits(a.tel), concelho: String(a.concelho), ref: typeof j.ref === "string" ? j.ref : "" });
-      sessionStorage.removeItem(SAVE);
+      try { sessionStorage.removeItem(SAVE); } catch {}
       setSent(true);
       timer.current = window.setTimeout(() => router.push(`${base}/marcacao`), 1500);
     } catch {

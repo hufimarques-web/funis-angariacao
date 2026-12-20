@@ -14,6 +14,8 @@ export const UNLOCK_AT = 30;
 type Funnel = {
   base: string; // caminho-base deste funil, ex. "/angariar" — usado na navegação e nas chaves de sessão
   lead: Lead | null;
+  reference: string;
+  campaign: Record<string, string>;
   setLead: (l: Lead) => void;
   booking: Booking;
   setBooking: (b: Booking) => void;
@@ -29,16 +31,50 @@ const Ctx = createContext<Funnel | null>(null);
 // `base` isola cada funil (navegação e armazenamento) para poderem coexistir no mesmo site.
 export function FunnelProvider({ base, children }: { base: string; children: React.ReactNode }) {
   const KEY = `qamar-vsl-visto:${base}`;
-  const [lead, setLead] = useState<Lead | null>(null);
-  const [booking, setBooking] = useState<Booking>(null);
+  const [lead, updateLead] = useState<Lead | null>(null);
+  const [booking, updateBooking] = useState<Booking>(null);
   const [watched, setWatched] = useState(0);
   const [ready, setReady] = useState(false);
 
+  const [reference, setReference] = useState("");
+  const [campaign, setCampaign] = useState<Record<string, string>>({});
+  const receipt = `qamar-pedido:${base}`;
+  function setLead(value: Lead) {
+    const ref = String(value.ref || "");
+    updateLead(value);
+    setReference(ref);
+    updateBooking(null);
+    try { sessionStorage.setItem(receipt, JSON.stringify({ ref, at: Date.now() })); } catch {}
+  }
+  function setBooking(value: Booking) {
+    updateBooking(value);
+    try { sessionStorage.setItem(receipt, JSON.stringify({ ref: reference, booking: value, at: Date.now() })); } catch {}
+  }
   useEffect(() => {
-    const v = Number(sessionStorage.getItem(KEY) || 0);
-    if (v) setWatched(v);
+    const params = new URLSearchParams(location.search);
+    const tags: Record<string, string> = {};
+    for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+      const value = params.get(key);
+      if (value) tags[key] = value.slice(0, 180);
+    }
+    const source = `qamar-origem:${base}`;
+    try {
+      if (Object.keys(tags).length) sessionStorage.setItem(source, JSON.stringify(tags));
+      else Object.assign(tags, JSON.parse(sessionStorage.getItem(source) || "{}"));
+      const v = Number(sessionStorage.getItem(KEY) || 0);
+      if (v) setWatched(v);
+      // Não guardar a ficha de contacto depois da submissão.
+      const saved = JSON.parse(sessionStorage.getItem(receipt) || "null");
+      if (typeof saved?.ref === "string" && Date.now() - saved.at < 86400000) {
+        setReference(saved.ref);
+        if (saved.booking?.kind === "chamada" || (saved.booking?.kind === "visita" && typeof saved.booking.when === "string")) {
+          updateBooking(saved.booking);
+        }
+      } else sessionStorage.removeItem(receipt);
+    } catch {}
+    setCampaign(tags);
     setReady(true);
-  }, [KEY]);
+  }, [KEY, base, receipt]);
 
   const addWatched = useCallback((s: number) => {
     setWatched((w) => {
@@ -49,7 +85,7 @@ export function FunnelProvider({ base, children }: { base: string; children: Rea
   }, [KEY]);
 
   return (
-    <Ctx.Provider value={{ base, lead, setLead, booking, setBooking, watched, addWatched, unlocked: watched >= UNLOCK_AT, ready }}>
+    <Ctx.Provider value={{ base, lead, reference, campaign, setLead, booking, setBooking, watched, addWatched, unlocked: watched >= UNLOCK_AT, ready }}>
       {children}
     </Ctx.Provider>
   );

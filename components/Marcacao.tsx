@@ -18,26 +18,27 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // Passo 4 · Marcação da avaliação, com a agenda da equipa.
 export default function Marcacao() {
   const router = useRouter();
-  const { lead, setBooking, base } = useFunnel();
+  const { lead, setBooking, base, reference, ready, booking } = useFunnel();
 
   const [dias, setDias] = useState<Dia[] | null>(null);
   const [erro, setErro] = useState(false);
-  const [exemplo, setExemplo] = useState(false);
+  const [falha, setFalha] = useState("");
   const [mes, setMes] = useState(0); // 0 = primeiro mês com datas, 1 = o seguinte
   const [dir, setDir] = useState<"f" | "b">("f");
   const [dia, setDia] = useState<string | null>(null);
   const [hora, setHora] = useState<string | null>(null);
-  const [state, setState] = useState<"idle" | "sending" | "done" | "taken">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "calling" | "done" | "taken">("idle");
 
-  // Datas só no browser (fuso do visitante). Começa amanhã.
+  const busy = state === "sending" || state === "calling";
+  const hoje = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   useEffect(() => {
-    const amanha = new Date();
+    const amanha = fromKey(hoje);
     amanha.setDate(amanha.getDate() + 1);
     fetch(`/api/agenda?desde=${toKey(amanha)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((j) => { setDias(j.dias); setExemplo(!!j.exemplo); })
+      .then((j) => { if (j.exemplo || !Array.isArray(j.dias)) throw new Error(); setDias(j.dias); })
       .catch(() => setErro(true));
-  }, []);
+  }, [hoje]);
 
   const porData = useMemo(() => new Map((dias ?? []).map((d) => [d.data, d])), [dias]);
   const livres = (d?: Dia) => d?.slots.filter((s) => s.livre).length ?? 0;
@@ -79,7 +80,7 @@ export default function Marcacao() {
     return () => window.clearTimeout(t);
   }, [dia, hora]);
 
-  const hoje = toKey(new Date());
+
   const escolhido = dia ? porData.get(dia) : undefined;
 
   function irMes(n: number) {
@@ -103,34 +104,74 @@ export default function Marcacao() {
   }
 
   async function confirmar() {
-    if (!dia || !hora) return;
+    if (!dia || !hora || !reference || busy) return;
+    setFalha("");
     setState("sending");
     try {
       const r = await fetch("/api/marcacao", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: dia, hora, ref: lead?.ref }),
+        body: JSON.stringify({ data: dia, hora, ref: reference }),
       });
-      if (r.status === 409) { setState("taken"); setHora(null); return; }
-      if (!r.ok) throw new Error();
+      const result = await r.json();
+      if (result.error === "marcada") {
+        setFalha("Já tem uma avaliação marcada. Para alterar a data, fale connosco.");
+        setState("idle");
+        return;
+      }
+      if (r.status === 409) {
+        setState("taken");
+        setDias(current => current?.map(d => d.data !== dia ? d : {
+          ...d, slots: d.slots.map(s => s.h === hora ? { ...s, livre: false } : s)
+        }) ?? null);
+        setHora(null);
+        return;
+      }
+      if (!r.ok || result.ok !== true) throw new Error();
       const d = fromKey(dia);
       setBooking({ kind: "visita", when: `${cap(DIAS[d.getDay()])}, ${d.getDate()}/${d.getMonth() + 1} · ${hora}` });
       setState("done");
       window.setTimeout(() => router.push(`${base}/confirmacao`), 1400);
     } catch {
       setState("idle");
-      setErro(true);
+      setFalha("Não foi possível marcar. Tente outra vez ou peça que lhe liguemos.");
     }
   }
 
-  function ligar() {
-    setBooking({ kind: "chamada" });
-    router.push(`${base}/confirmacao`);
+  async function ligar() {
+    if (!reference || busy) return;
+    setState("calling");
+    setFalha("");
+    try {
+      const r = await fetch("/api/marcacao", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "chamada", ref: reference }),
+      });
+      const result = await r.json();
+      if (result.error === "marcada") {
+        setFalha("Já tem uma avaliação marcada. Para alterar a data, fale connosco.");
+        setState("idle");
+        return;
+      }
+      if (!r.ok || result.ok !== true) throw new Error();
+      setBooking({ kind: "chamada" });
+      router.push(`${base}/confirmacao`);
+    } catch {
+      setState("idle");
+      setFalha("Não foi possível registar o pedido de chamada. Tente de novo.");
+    }
   }
 
   const first = lead?.nome?.split(" ")[0];
   const local = [lead?.freguesia, lead?.concelho].filter((x) => typeof x === "string" && x).join(", ");
-  const casa = [lead?.tipo, lead?.tipologia].filter((x) => typeof x === "string" && x).join(" ");
+  const casa = [lead?.tipo, lead?.tipo === "Terreno" ? lead?.terrenoTipo : lead?.tipologia].filter((x) => typeof x === "string" && x).join(" ");
+
+  if (!ready) return <main className="col booked" role="status">A preparar a agenda…</main>;
+  if (booking && state !== "done") return <main className="col booked">
+    <h1 className="grad h1s">{booking.kind === "visita" ? "Avaliação marcada." : "Pedido de chamada recebido."}</h1>
+    <a className="cta" href={`${base}/confirmacao`}>Ver confirmação</a>
+  </main>;
 
   if (state === "done") {
     return (
@@ -146,16 +187,17 @@ export default function Marcacao() {
     <>
       <header className="col top">
         <Logo />
-        <div className="okline">
+        {reference && <div className="okline">
           <i>✓</i>
           <span>{first ? `Obrigado, ${first}. ` : ""}Candidatura recebida.</span>
-        </div>
-        <h1 className="grad h1s">Escolha quando vemos a sua casa.</h1>
+        </div>}
+        <h1 className="grad h1s">{reference ? "Escolha quando vemos o seu imóvel." : "Horários de avaliação"}</h1>
+        {!reference && <a className="cta" href={base}>Candidatar o meu imóvel para marcar</a>}
         <p className="lead">Estas são as horas livres da nossa equipa. A avaliação é no imóvel e demora cerca de uma hora.</p>
       </header>
 
       <main className="col bk">
-        {proxima && !dia && (
+        {reference && proxima && !dia && (
           <button type="button" className="soon" onClick={maisCedo}>
             <span className="pulse" aria-hidden="true" />
             <span>
@@ -194,7 +236,7 @@ export default function Marcacao() {
                     className={`cd ${ok ? "ok" : ""} ${cheio ? "full" : ""} ${fechado || fora ? "off" : ""} ${k === hoje ? "today" : ""}`}
                     style={{ "--i": i } as React.CSSProperties}
                     aria-pressed={dia === k}
-                    disabled={!ok}
+                    disabled={!ok || busy}
                     aria-label={`${cap(longDate(k))}${ok ? `, ${n} horas livres` : cheio ? ", sem horas livres" : ", fechado"}`}
                     onClick={() => escolherDia(k)}
                   >
@@ -205,7 +247,7 @@ export default function Marcacao() {
               })}
             </div>
           ) : erro ? (
-            <p className="hint">Não foi possível carregar a agenda. Peça que lhe liguemos, em baixo.</p>
+            <p className="hint">Não foi possível carregar a agenda. Tente de novo mais tarde.</p>
           ) : (
             <div className="calgrid skel" aria-hidden="true">{Array.from({ length: 35 }, (_, i) => <span key={i} className="cd" />)}</div>
           )}
@@ -229,7 +271,7 @@ export default function Marcacao() {
                   type="button"
                   className="hs"
                   style={{ "--i": i } as React.CSSProperties}
-                  disabled={!s.livre}
+                  disabled={!s.livre || busy || !reference}
                   aria-pressed={hora === s.h}
                   onClick={() => setHora(s.h)}
                 >
@@ -254,15 +296,16 @@ export default function Marcacao() {
                 <p>Avaliação presencial{casa ? ` · ${casa}` : ""}{local ? ` · ${local}` : ""}</p>
               </div>
             </div>
-            {erro && <p className="werr">Não foi possível marcar. Tente outra vez ou peça que lhe liguemos.</p>}
-            <button className="cta" type="button" onClick={confirmar} disabled={state === "sending"}>
+            <button className="cta" type="button" onClick={confirmar} disabled={busy}>
               {state === "sending" ? "A marcar…" : "Confirmar marcação"} <Arrow />
             </button>
           </section>
         )}
 
-        <button className="alt" type="button" onClick={ligar}>Prefiro que me liguem</button>
-        {exemplo && <p className="hint">Agenda de exemplo. Falta ligar ao CRM (ver README).</p>}
+        {falha && <p className="werr" role="alert">{falha}</p>}
+        {reference && <button className="alt" type="button" disabled={busy} onClick={ligar}>
+          {state === "calling" ? "A registar…" : "Prefiro que me liguem"}
+        </button>}
       </main>
     </>
   );
