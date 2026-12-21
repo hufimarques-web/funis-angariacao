@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Dia } from "@/lib/agenda";
 import { useFunnel } from "./FunnelProvider";
+import { track, trackStd } from "@/lib/track";
 import { Arrow, Logo } from "./ui";
 
 const SEM = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
@@ -39,6 +40,12 @@ export default function Marcacao() {
       .then((j) => { if (j.exemplo || !Array.isArray(j.dias)) throw new Error(); setDias(j.dias); })
       .catch(() => setErro(true));
   }, [hoje]);
+
+  // Medição (Meta): chegou à marcação.
+  const abriuMarc = useRef(false);
+  useEffect(() => {
+    if (!abriuMarc.current) { abriuMarc.current = true; track("AbriuMarcacao", { funil: base.replace(/^\//, "") }); }
+  }, [base]);
 
   const porData = useMemo(() => new Map((dias ?? []).map((d) => [d.data, d])), [dias]);
   const livres = (d?: Dia) => d?.slots.filter((s) => s.livre).length ?? 0;
@@ -130,6 +137,7 @@ export default function Marcacao() {
       if (!r.ok || result.ok !== true) throw new Error();
       const d = fromKey(dia);
       setBooking({ kind: "visita", when: `${cap(DIAS[d.getDay()])}, ${d.getDate()}/${d.getMonth() + 1} · ${hora}` });
+      trackStd("Schedule", { tipo: "visita", funil: base.replace(/^\//, "") });
       setState("done");
       window.setTimeout(() => router.push(`${base}/confirmacao`), 1400);
     } catch {
@@ -156,6 +164,7 @@ export default function Marcacao() {
       }
       if (!r.ok || result.ok !== true) throw new Error();
       setBooking({ kind: "chamada" });
+      track("PediuChamada", { funil: base.replace(/^\//, "") });
       router.push(`${base}/confirmacao`);
     } catch {
       setState("idle");

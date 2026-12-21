@@ -8,6 +8,7 @@ import {
   digits, fieldMsg, fieldOk, stopReason, visibleSteps, valorMin,
 } from "@/lib/form";
 import { useFunnel } from "./FunnelProvider";
+import { track, trackStd } from "@/lib/track";
 import { Arrow } from "./ui";
 
 // Passo 3 · Candidatura, uma pergunta de cada vez (abre por cima da oferta).
@@ -43,6 +44,22 @@ export default function Candidatura() {
   useEffect(() => {
     if (ready && !unlocked) router.replace(base);
   }, [ready, unlocked, router, base]);
+
+  // Medição (Meta): entrou no quiz, e até que passo chegou (onde desistem).
+  const abriuFired = useRef(false);
+  const passosFired = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (ready && unlocked && !abriuFired.current) {
+      abriuFired.current = true;
+      track("AbriuCandidatura", { funil: base.replace(/^\//, "") });
+    }
+  }, [ready, unlocked, base]);
+  useEffect(() => {
+    if (!loaded || !unlocked || !step) return;
+    if (passosFired.current.has(step.id)) return;
+    passosFired.current.add(step.id);
+    track("CandidaturaPasso", { passo: i + 1, id: step.id, total: steps.length, funil: base.replace(/^\//, "") });
+  }, [i, step, loaded, unlocked, steps.length, base]);
 
   // Retoma onde ficou, se fechar e voltar a abrir.
   useEffect(() => {
@@ -142,14 +159,7 @@ export default function Candidatura() {
       const j = await r.json().catch(() => ({}));
       if (j.ok !== true || typeof j.ref !== "string" || !j.ref) throw new Error();
       // Meta Pixel: lead com o valor pedido (para otimizar por leads de maior valor).
-      try {
-        const valorLead = Number(digits(a.valor)) || 0;
-        (window as Window & { fbq?: (...args: unknown[]) => void }).fbq?.("track", "Lead", {
-          value: valorLead,
-          currency: "EUR",
-          content_name: body.funil,
-        });
-      } catch {}
+      trackStd("Lead", { value: Number(digits(a.valor)) || 0, currency: "EUR", content_name: body.funil });
       // `ref` é o número da angariação no CRM, para a marcação ficar ligada a ela.
       setLead({ ...body, nome: String(a.nome).trim(), tel: digits(a.tel), concelho: String(a.concelho), ref: typeof j.ref === "string" ? j.ref : "" });
       try { sessionStorage.removeItem(SAVE); } catch {}

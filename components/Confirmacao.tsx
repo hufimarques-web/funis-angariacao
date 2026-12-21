@@ -1,13 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
 import { DOCUMENTOS, NA_VISITA, WHATSAPP } from "@/lib/content";
 import { useFunnel } from "./FunnelProvider";
+import { track } from "@/lib/track";
 import { Logo, Pill, StepCards } from "./ui";
 import { Parcerias } from "./Parcerias";
 
 // Passo 5 · Avaliação + contrato
 export default function Confirmacao() {
   const { lead, booking, ready, base } = useFunnel();
+  // Medição (Meta): chegou à confirmação (fim do funil).
+  useEffect(() => {
+    if (booking) track("Confirmacao", { tipo: booking.kind, funil: base.replace(/^\//, "") });
+  }, [booking, base]);
   if (!ready) return <main className="col booked" role="status">A verificar o pedido…</main>;
   if (!booking) return <main className="col booked">
     <h1 className="grad h1s">Sem confirmação nesta sessão.</h1>

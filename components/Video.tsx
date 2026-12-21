@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { UNLOCK_AT, useFunnel } from "./FunnelProvider";
+import { track } from "@/lib/track";
 
 // VSL de produção. Em produção o ficheiro fica no Vercel Blob:
 // define NEXT_PUBLIC_VSL_URL com o URL do Blob. Local usa public/vsl.mp4.
@@ -24,8 +25,16 @@ export default function Video() {
   const vref = useRef<HTMLVideoElement>(null);
   const last = useRef<number | null>(null);
   const maxT = useRef(0); // ponto mais à frente já visto (não deixa saltar para além disto)
+  const fired = useRef<Set<string>>(new Set()); // marcos de medição já enviados
 
-  // Conta só o tempo que corre de facto e regista o ponto máximo visto.
+  // Medição (Meta): envia cada marco uma só vez.
+  function fireOnce(key: string, fn: () => void) {
+    if (fired.current.has(key)) return;
+    fired.current.add(key);
+    fn();
+  }
+
+  // Conta só o tempo que corre de facto, regista o ponto máximo visto e envia marcos.
   function onTime(e: React.SyntheticEvent<HTMLVideoElement>) {
     const t = e.currentTarget.currentTime;
     if (last.current != null) {
@@ -34,6 +43,16 @@ export default function Video() {
     }
     last.current = t;
     if (t > maxT.current) maxT.current = t;
+
+    // Até onde a pessoa vê o vídeo (segundos + percentagem).
+    if (t >= UNLOCK_AT) fireOnce("desbloqueou", () => track("VideoDesbloqueou", { segundos: UNLOCK_AT }));
+    const dur = e.currentTarget.duration;
+    if (dur && isFinite(dur)) {
+      const pct = (t / dur) * 100;
+      for (const m of [25, 50, 75, 95]) {
+        if (pct >= m) fireOnce(`p${m}`, () => track("VideoProgresso", { percent: m, segundos: Math.round(t) }));
+      }
+    }
   }
 
   // Estilo VSL: não se pode andar para a frente. Saltar à frente volta ao ponto já visto.
@@ -83,7 +102,7 @@ export default function Video() {
         onTimeUpdate={onTime}
         onSeeking={noSkip}
         onSeeked={noSkip}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => { setPlaying(true); fireOnce("play", () => track("VideoPlay", {})); }}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
       />
