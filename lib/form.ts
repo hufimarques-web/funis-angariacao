@@ -65,6 +65,15 @@ export const STEPS: Step[] = [
     fields: [{ k: "tipologia", type: "one", cols: 3, opts: ["T0", "T1", "T2", "T3", "T4", "T5 ou mais"].map((v) => ({ v })) }],
   },
 
+  // ---- Casa: área ----
+  {
+    id: "area",
+    title: "Qual é a área da casa?",
+    hint: "Área bruta aproximada, em metros quadrados. Um valor redondo chega.",
+    when: (a) => !isTerreno(a),
+    fields: [{ k: "area", type: "text", label: "Área (m²)", placeholder: "Ex.: 90", auto: "off", min: 2 }],
+  },
+
   // ---- Terreno ----
   {
     id: "terrenoTipo",

@@ -236,7 +236,7 @@ export default function Candidatura() {
     const props =
       f.type === "tel" ? { type: "tel", inputMode: "tel" as const, autoComplete: "tel-national", placeholder: "912 345 678" }
       : f.type === "email" ? { type: "email", inputMode: "email" as const, autoComplete: "email", placeholder: "nome@exemplo.pt" }
-      : { type: "text", autoComplete: f.auto, placeholder: f.placeholder };
+      : { type: "text", inputMode: f.k === "area" ? ("numeric" as const) : undefined, autoComplete: f.auto, placeholder: f.placeholder };
     return (
       <div className={`wf ${bad(f) ? "bad" : ""}`} key={f.k}>
         <label className="wlab" htmlFor={id}>{f.label}</label>
