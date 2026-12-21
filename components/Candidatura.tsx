@@ -141,6 +141,15 @@ export default function Candidatura() {
       if (!r.ok) throw new Error();
       const j = await r.json().catch(() => ({}));
       if (j.ok !== true || typeof j.ref !== "string" || !j.ref) throw new Error();
+      // Meta Pixel: lead com o valor pedido (para otimizar por leads de maior valor).
+      try {
+        const valorLead = Number(digits(a.valor)) || 0;
+        (window as Window & { fbq?: (...args: unknown[]) => void }).fbq?.("track", "Lead", {
+          value: valorLead,
+          currency: "EUR",
+          content_name: body.funil,
+        });
+      } catch {}
       // `ref` é o número da angariação no CRM, para a marcação ficar ligada a ela.
       setLead({ ...body, nome: String(a.nome).trim(), tel: digits(a.tel), concelho: String(a.concelho), ref: typeof j.ref === "string" ? j.ref : "" });
       try { sessionStorage.removeItem(SAVE); } catch {}
