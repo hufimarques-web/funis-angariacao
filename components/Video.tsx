@@ -6,7 +6,7 @@ import { UNLOCK_AT, useFunnel } from "./FunnelProvider";
 // VSL de produção. Em produção o ficheiro fica no Vercel Blob:
 // define NEXT_PUBLIC_VSL_URL com o URL do Blob. Local usa public/vsl.mp4.
 // Capa em public/vsl-capa.jpg.
-const VIDEO_SRC: string | null = process.env.NEXT_PUBLIC_VSL_URL || "/vsl.mp4";
+const VIDEO_SRC: string = process.env.NEXT_PUBLIC_VSL_URL || "/vsl.mp4";
 
 // Ícone de play (triângulo cheio).
 function PlayIcon() {
@@ -44,49 +44,52 @@ export default function Video() {
     }
   }
 
+  // Um único <video> sempre montado: o primeiro toque dá play com som, sem trocar
+  // de elemento (arranque suave, sem flash). A capa fica no atributo poster.
   function toggle() {
     const v = vref.current;
     if (!v) return;
-    if (v.paused) v.play().catch(() => {});
-    else v.pause();
+    if (!started) setStarted(true);
+    if (v.paused) {
+      v.muted = false;
+      v.play().catch(() => {});
+    } else {
+      v.pause();
+    }
   }
 
-  // Vídeo a correr.
-  if (started && VIDEO_SRC) {
-    const left = Math.max(0, Math.ceil(UNLOCK_AT - watched));
-    return (
-      <div className="video vsl" onClick={toggle} role="button" aria-label={playing ? "Pausar o vídeo" : "Reproduzir o vídeo"}>
-        <video
-          ref={vref}
-          src={VIDEO_SRC}
-          autoPlay
-          playsInline
-          poster="/vsl-capa.jpg"
-          onTimeUpdate={onTime}
-          onSeeking={noSkip}
-          onSeeked={noSkip}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
-        />
-        {!playing && <span className="vplay" aria-hidden="true"><PlayIcon /></span>}
-        {!unlocked && <span className="vlockcap">A candidatura abre dentro de {left}s</span>}
-      </div>
-    );
-  }
+  const left = Math.max(0, Math.ceil(UNLOCK_AT - watched));
 
-  // Antes de arrancar: capa + botão de play grande.
   return (
-    <button
-      className="video poster"
-      type="button"
-      onClick={() => setStarted(true)}
-      aria-label="Ver o vídeo da oferta com som"
+    <div
+      className="video vsl"
+      onClick={toggle}
+      role="button"
+      tabIndex={0}
+      aria-label={playing ? "Pausar o vídeo" : "Ver o vídeo da oferta com som"}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="vposter" src="/vsl-capa.jpg" alt="" aria-hidden="true" />
-      <span className="vplay" aria-hidden="true"><PlayIcon /></span>
-      <span className="cap">Toque para ver com som</span>
-    </button>
+      <video
+        ref={vref}
+        src={VIDEO_SRC}
+        playsInline
+        preload="metadata"
+        poster="/vsl-capa.jpg"
+        onTimeUpdate={onTime}
+        onSeeking={noSkip}
+        onSeeked={noSkip}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      />
+      {!playing && <span className="vplay" aria-hidden="true"><PlayIcon /></span>}
+      {!started && <span className="cap">Toque para ver com som</span>}
+      {started && !unlocked && <span className="vlockcap">A candidatura abre dentro de {left}s</span>}
+    </div>
   );
 }

@@ -51,6 +51,9 @@ export function FunnelProvider({ base, children }: { base: string; children: Rea
     try { sessionStorage.setItem(receipt, JSON.stringify({ ref: reference, booking: value, at: Date.now() })); } catch {}
   }
   useEffect(() => {
+    // O funil abre sempre no topo (sem restaurar o scroll anterior).
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
     const params = new URLSearchParams(location.search);
     const tags: Record<string, string> = {};
     for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {

@@ -28,9 +28,9 @@ export const COMO_COMECA = [
 export const FAQ = [
   { q: "Como funciona a venda com valor líquido?", a: "Diz-nos quanto quer receber depois de ver o estudo de mercado. Na escritura recebe esse valor. O que vendermos acima dele é a nossa remuneração." },
   { q: "Tenho de pagar fotografias ou relatórios?", a: "Não. Fotografias, renders, plantas, relatório da casa e orçamentos de obra ficam por nossa conta, e o material fica consigo." },
-  { q: "E se não houver 3 propostas em 30 dias?", a: "Resposta da equipa a inserir aqui.", tbc: true },
-  { q: "Quando é paga a vossa remuneração?", a: "Na escritura, a partir do valor acima do seu.", tbc: true },
-  { q: "Posso continuar a vender por conta própria?", a: "Resposta da equipa a inserir aqui.", tbc: true },
+  { q: "E se não houver 3 propostas em 30 dias?", a: "As 3 propostas em 30 dias são o nosso objetivo e é para isso que preparamos a casa e a divulgação. Se o mercado responder abaixo disso, revemos consigo o preço e a estratégia, sem custos adicionais." },
+  { q: "Quando é paga a vossa remuneração?", a: "Só na escritura, e apenas sobre o valor acima do que pediu. Se não vender, não paga nada." },
+  { q: "Posso continuar a vender por conta própria?", a: "As condições ficam definidas no contrato, de forma clara e por escrito. Explicamos tudo na visita, antes de assinar seja o que for." },
 ];
 
 export const NA_VISITA = [

@@ -64,9 +64,7 @@ export default function Oferta() {
             {FAQ.map((f) => (
               <details className="q glass" key={f.q}>
                 <summary>{f.q}</summary>
-                <p>
-                  {f.a} {f.tbc && <span className="tbc">confirmar</span>}
-                </p>
+                <p>{f.a}</p>
               </details>
             ))}
           </div>
