@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UNLOCK_AT, useFunnel } from "./FunnelProvider";
 import { track } from "@/lib/track";
 
@@ -19,13 +19,21 @@ function PlayIcon() {
 }
 
 export default function Video() {
-  const { addWatched, watched, unlocked } = useFunnel();
-  const [started, setStarted] = useState(false);
+  const { addWatched } = useFunnel();
+  const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
   const vref = useRef<HTMLVideoElement>(null);
   const last = useRef<number | null>(null);
   const maxT = useRef(0); // ponto mais à frente já visto (não deixa saltar para além disto)
   const fired = useRef<Set<string>>(new Set()); // marcos de medição já enviados
+
+  // Arranca sozinho em mudo assim que a pessoa entra (autoplay com som é bloqueado pelos browsers).
+  useEffect(() => {
+    const v = vref.current;
+    if (!v) return;
+    v.muted = true;
+    v.play().catch(() => {});
+  }, []);
 
   // Medição (Meta): envia cada marco uma só vez.
   function fireOnce(key: string, fn: () => void) {
@@ -63,21 +71,19 @@ export default function Video() {
     }
   }
 
-  // Um único <video> sempre montado: o primeiro toque dá play com som, sem trocar
-  // de elemento (arranque suave, sem flash). A capa fica no atributo poster.
+  // O vídeo já corre em mudo: o primeiro toque ativa o som. Depois, alterna play/pausa.
   function toggle() {
     const v = vref.current;
     if (!v) return;
-    if (!started) setStarted(true);
-    if (v.paused) {
+    if (muted) {
       v.muted = false;
-      v.play().catch(() => {});
-    } else {
-      v.pause();
+      setMuted(false);
+      if (v.paused) v.play().catch(() => {});
+      return;
     }
+    if (v.paused) v.play().catch(() => {});
+    else v.pause();
   }
-
-  const left = Math.max(0, Math.ceil(UNLOCK_AT - watched));
 
   return (
     <div
@@ -85,7 +91,7 @@ export default function Video() {
       onClick={toggle}
       role="button"
       tabIndex={0}
-      aria-label={playing ? "Pausar o vídeo" : "Ver o vídeo da oferta com som"}
+      aria-label={muted ? "Ativar o som do vídeo" : playing ? "Pausar o vídeo" : "Reproduzir o vídeo"}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -97,7 +103,9 @@ export default function Video() {
         ref={vref}
         src={VIDEO_SRC}
         playsInline
-        preload="metadata"
+        autoPlay
+        muted
+        preload="auto"
         poster="/vsl-capa.jpg"
         onTimeUpdate={onTime}
         onSeeking={noSkip}
@@ -107,8 +115,7 @@ export default function Video() {
         onEnded={() => setPlaying(false)}
       />
       {!playing && <span className="vplay" aria-hidden="true"><PlayIcon /></span>}
-      {!started && <span className="cap">Toque para ver com som</span>}
-      {started && !unlocked && <span className="vlockcap">A candidatura abre dentro de {left}s</span>}
+      {muted && <span className="cap">🔊 Toque para ativar o som</span>}
     </div>
   );
 }

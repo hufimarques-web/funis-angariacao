@@ -634,3 +634,25 @@ input::placeholder { color: #9B8B79; }
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   pointer-events: none; white-space: nowrap;
 }
+
+/* Botão flutuante de WhatsApp, em todo o funil. */
+.wa-sticky {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #25d366;
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.wa-sticky:hover { transform: scale(1.06); box-shadow: 0 8px 26px rgba(0, 0, 0, .3); }
+.wa-sticky:active { transform: scale(.98); }
+@media (min-width: 720px) {
+  .wa-sticky { right: 24px; bottom: 24px; width: 60px; height: 60px; }
+}

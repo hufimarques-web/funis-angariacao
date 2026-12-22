@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FunnelProvider } from "@/components/FunnelProvider";
+import WhatsAppButton from "@/components/WhatsAppButton";
 
 // Funil de angariação (venda líquida). Base: clientes.qamar.pt/angariar
 export const metadata: Metadata = {
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function AngariarLayout({ children }: { children: React.ReactNode }) {
-  return <FunnelProvider base="/angariar">{children}</FunnelProvider>;
+  return <FunnelProvider base="/angariar">{children}<WhatsAppButton /></FunnelProvider>;
 }
