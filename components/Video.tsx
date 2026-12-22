@@ -13,10 +13,21 @@ export default function Video() {
   const { addWatched } = useFunnel();
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
+  const [needsTap, setNeedsTap] = useState(false); // autoplay bloqueado: mostra um toque para arrancar
   const vref = useRef<HTMLVideoElement>(null);
   const last = useRef<number | null>(null);
   const maxT = useRef(0); // ponto mais à frente já visto (não deixa saltar para além disto)
   const fired = useRef<Set<string>>(new Set()); // marcos de medição já enviados
+
+  // Tenta arrancar/retomar. Se o browser recusar (autoplay bloqueado), mostra o toque para ver.
+  function tryPlay() {
+    const v = vref.current;
+    if (!v) return;
+    const p = v.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => setNeedsTap(false)).catch(() => setNeedsTap(true));
+    }
+  }
 
   // Arranca sozinho em mudo (autoplay com som é bloqueado pelos browsers) e ativa o som
   // logo no primeiro gesto da pessoa em qualquer parte da página (mexer, scroll, toque).
@@ -24,7 +35,7 @@ export default function Video() {
     const v = vref.current;
     if (!v) return;
     v.muted = true;
-    v.play().catch(() => {});
+    tryPlay();
 
     const events = ["pointerdown", "touchstart", "keydown", "scroll", "mousemove"];
     const remove = () => events.forEach((e) => window.removeEventListener(e, unmute));
@@ -33,11 +44,21 @@ export default function Video() {
       if (!el) return;
       el.muted = false;
       setMuted(false);
-      el.play().catch(() => {});
+      tryPlay();
       remove();
     }
     events.forEach((e) => window.addEventListener(e, unmute, { passive: true }));
-    return remove;
+
+    // Se a aba estava escondida (o browser adia o autoplay), tenta de novo ao voltar.
+    const onVis = () => {
+      if (document.visibilityState === "visible" && vref.current?.paused) tryPlay();
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      remove();
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
 
   // Medição (Meta): envia cada marco uma só vez.
@@ -80,13 +101,14 @@ export default function Video() {
   function toggle() {
     const v = vref.current;
     if (!v) return;
+    setNeedsTap(false);
     if (muted) {
       v.muted = false;
       setMuted(false);
-      if (v.paused) v.play().catch(() => {});
+      tryPlay();
       return;
     }
-    if (v.paused) v.play().catch(() => {});
+    if (v.paused) tryPlay();
     else v.pause();
   }
 
@@ -115,10 +137,18 @@ export default function Video() {
         onTimeUpdate={onTime}
         onSeeking={noSkip}
         onSeeked={noSkip}
-        onPlay={() => { setPlaying(true); fireOnce("play", () => track("VideoPlay", {})); }}
+        onLoadedData={() => { if (vref.current?.paused) tryPlay(); }}
+        onCanPlay={() => { if (vref.current?.paused && !needsTap) tryPlay(); }}
+        onStalled={() => { if (!needsTap) tryPlay(); }}
+        onPlay={() => { setPlaying(true); setNeedsTap(false); fireOnce("play", () => track("VideoPlay", {})); }}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
       />
+      {needsTap && (
+        <span className="vplay" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 4.5 20 12 7 19.5Z" /></svg>
+        </span>
+      )}
     </div>
   );
 }
