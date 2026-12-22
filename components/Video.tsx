@@ -9,15 +9,6 @@ import { track } from "@/lib/track";
 // Capa em public/vsl-capa.jpg.
 const VIDEO_SRC: string = process.env.NEXT_PUBLIC_VSL_URL || "/vsl.mp4";
 
-// Ícone de play (triângulo cheio).
-function PlayIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M7 4.5 20 12 7 19.5Z" />
-    </svg>
-  );
-}
-
 export default function Video() {
   const { addWatched } = useFunnel();
   const [muted, setMuted] = useState(true);
@@ -128,7 +119,6 @@ export default function Video() {
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
       />
-      {!playing && <span className="vplay" aria-hidden="true"><PlayIcon /></span>}
     </div>
   );
 }
