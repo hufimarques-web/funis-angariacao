@@ -447,6 +447,19 @@ input::placeholder { color: #9B8B79; }
 .mrange { width: 100%; height: 44px; margin-top: 14px; accent-color: var(--ivory); }
 .mscale { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--mute); }
 .mnote { margin-top: 18px; padding: 14px 16px; border-radius: 16px; background: rgba(150,120,80,.18); border: 1px solid rgba(200,172,130,.3); font-size: 14.5px; color: #E4D8C6; animation: up .4s cubic-bezier(.2,.8,.2,1); }
+.mnote b { color: var(--ivory); font-weight: 600; }
+
+/* Faixa de preço de referência (calculadora a meio do funil). */
+.mref { margin: 0 0 22px; padding: 16px; border-radius: 18px; background: var(--glass); border: 1px solid var(--glass-line); animation: up .4s cubic-bezier(.2,.8,.2,1); }
+.mreft { font-size: 12.5px; letter-spacing: .02em; text-transform: uppercase; color: var(--mute); }
+.mreffx { margin-top: 4px; font: 500 clamp(24px, 7vw, 32px)/1.1 var(--display); letter-spacing: -.02em; color: var(--ivory); }
+.mreffx span { color: var(--bronze); margin: 0 6px; }
+.mrefpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.mrefpick button { padding: 10px 6px; border-radius: 12px; border: 1px solid var(--glass-line); background: rgba(249,247,242,.04); color: var(--ivory); font: 500 14px/1.1 var(--sans); cursor: pointer; transition: border-color .15s, background .15s, transform .1s; }
+.mrefpick button:hover { border-color: var(--bronze); }
+.mrefpick button:active { transform: scale(.97); }
+.mrefpick button.rec { background: rgba(198,166,125,.2); border-color: rgba(198,166,125,.55); }
+.mref small { display: block; margin-top: 12px; font-size: 12px; line-height: 1.5; color: var(--mute); }
 
 /* confirmações */
 .wcheck { display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; color: #E4D8C6; cursor: pointer; line-height: 1.45; }

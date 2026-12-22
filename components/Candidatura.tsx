@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { WHATSAPP, eur } from "@/lib/content";
+import { COMISSAO, WHATSAPP, eur } from "@/lib/content";
 import {
   type Answers, type Field, VALOR_BARRA,
   digits, fieldMsg, fieldOk, stopReason, visibleSteps, valorMin,
 } from "@/lib/form";
 import { useFunnel } from "./FunnelProvider";
 import { track, trackStd } from "@/lib/track";
+import { faixaPreco, PRECO_FONTE, PRECO_PERIODO } from "@/lib/precos";
 import { Arrow } from "./ui";
 
 // Passo 3 · Candidatura, uma pergunta de cada vez (abre por cima da oferta).
@@ -212,8 +213,30 @@ export default function Candidatura() {
 
     if (f.type === "money") {
       const shown = valorN ? valorN.toLocaleString("pt-PT").replace(/\./g, " ") : "";
+      const faixa = faixaPreco(a);
       return (
         <div className={`wf ${bad(f) ? "bad" : ""}`} key={f.k}>
+          {faixa && (
+            <div className="mref">
+              <div className="mreft">
+                Referência de mercado em {faixa.concelho}, {faixa.area} m²
+              </div>
+              <div className="mreffx">
+                {eur(faixa.baixo)} <span aria-hidden="true">–</span> {eur(faixa.alto)}
+              </div>
+              <div className="mrefpick" role="group" aria-label="Escolher um valor dentro da faixa">
+                <button type="button" onClick={() => set(f.k, String(faixa.baixo))}>{eur(faixa.baixo)}</button>
+                <button type="button" className="rec" onClick={() => set(f.k, String(faixa.meio))}>
+                  {eur(faixa.meio)}
+                </button>
+                <button type="button" onClick={() => set(f.k, String(faixa.alto))}>{eur(faixa.alto)}</button>
+              </div>
+              <small>
+                Valor indicativo (~{faixa.m2.toLocaleString("pt-PT").replace(/\./g, " ")} €/m²), base nos{" "}
+                {PRECO_FONTE} ({PRECO_PERIODO}). Escolha o valor que quer receber — o estudo de mercado confirma-o consigo.
+              </small>
+            </div>
+          )}
           <div className="money">
             <input
               id="valor" aria-label="Valor que quer receber" inputMode="numeric" placeholder="200 000"
@@ -232,7 +255,9 @@ export default function Candidatura() {
           <p className="mmore">Quer pedir mais de 500 000 €? Escreva o valor em cima — não há limite.</p>
           {valorN >= vMin && (
             <div className="mnote" key={valorN > 0 ? "on" : "off"}>
-              Se vendermos por {eur(valorN)}, recebe {eur(valorN)} e nós ganhamos 0 €.
+              <b>Fica com {eur(valorN)} por inteiro.</b> A comissão de mediação costuma rondar
+              os {eur(valorN * COMISSAO)} (≈5 % + IVA) sobre um valor destes. Aqui, a nossa
+              remuneração é paga por cima, pelo comprador, e não sai do que pediu.
             </div>
           )}
           {err}
