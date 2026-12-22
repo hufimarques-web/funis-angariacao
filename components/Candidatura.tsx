@@ -9,7 +9,7 @@ import {
 } from "@/lib/form";
 import { useFunnel } from "./FunnelProvider";
 import { track, trackStd } from "@/lib/track";
-import { faixaPreco, PRECO_FONTE, PRECO_PERIODO } from "@/lib/precos";
+import { faixaPreco } from "@/lib/precos";
 import { Arrow } from "./ui";
 
 // Passo 3 · Candidatura, uma pergunta de cada vez (abre por cima da oferta).
@@ -232,8 +232,9 @@ export default function Candidatura() {
                 <button type="button" onClick={() => set(f.k, String(faixa.alto))}>{eur(faixa.alto)}</button>
               </div>
               <small>
-                Valor indicativo (~{faixa.m2.toLocaleString("pt-PT").replace(/\./g, " ")} €/m²), base nos{" "}
-                {PRECO_FONTE} ({PRECO_PERIODO}). Escolha o valor que quer receber — o estudo de mercado confirma-o consigo.
+                Valor indicativo (~{faixa.m2.toLocaleString("pt-PT").replace(/\./g, " ")} €/m²): pode ter
+                desvios conforme o estado da casa, mas vem da média de custo por m² da sua zona.
+                Escolha o valor que quer receber — o estudo de mercado confirma-o consigo.
               </small>
             </div>
           )}
