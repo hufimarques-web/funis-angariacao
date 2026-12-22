@@ -90,7 +90,7 @@ export function FunnelProvider({ base, children }: { base: string; children: Rea
   }, [KEY]);
 
   return (
-    <Ctx.Provider value={{ base, lead, reference, campaign, setLead, booking, setBooking, watched, addWatched, unlocked: watched >= UNLOCK_AT, ready }}>
+    <Ctx.Provider value={{ base, lead, reference, campaign, setLead, booking, setBooking, watched, addWatched, unlocked: true, ready }}>
       {children}
     </Ctx.Provider>
   );
