@@ -36,6 +36,17 @@ const ESTADO_FATOR: Record<string, number> = {
   "Precisa de obras profundas": 0.78,
 };
 
+// Ajuste pela tipologia: casas mais pequenas valem mais por m², as maiores menos
+// (a área já entra na conta; isto corrige o €/m² para a dimensão da casa). T2 é a referência.
+const TIPOLOGIA_FATOR: Record<string, number> = {
+  T0: 1.12,
+  T1: 1.07,
+  T2: 1,
+  T3: 0.96,
+  T4: 0.92,
+  "T5 ou mais": 0.88,
+};
+
 // Ajuste pela freguesia/zona que a pessoa escreve (o €/m² base é a média do concelho).
 // Dentro do mesmo concelho, o centro e as zonas de praia valem mais, as rurais menos.
 // `match` são palavras procuradas no que a pessoa escreve (sem acentos); `nome` é o rótulo.
@@ -194,10 +205,11 @@ export function faixaPreco(a: Answers): Faixa | null {
   if (!base || !Number.isFinite(area) || area < 15 || area > 2000) return null;
 
   const estadoFator = ESTADO_FATOR[typeof a.estado === "string" ? a.estado : ""] ?? 0.95;
+  const tipoFator = TIPOLOGIA_FATOR[typeof a.tipologia === "string" ? a.tipologia : ""] ?? 1;
   const zona = zonaDe(concelho, typeof a.freguesia === "string" ? a.freguesia : "");
   const zonaFator = zona?.fator ?? 1;
 
-  const m2 = Math.round(base * zonaFator * estadoFator);
+  const m2 = Math.round(base * zonaFator * estadoFator * tipoFator);
   const meio = m2 * area;
   return {
     baixo: milhar(meio * 0.9),
