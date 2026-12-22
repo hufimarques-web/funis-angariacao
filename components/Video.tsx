@@ -19,14 +19,14 @@ export default function Video() {
   const fired = useRef<Set<string>>(new Set()); // marcos de medição já enviados
 
   // Arranca sozinho em mudo (autoplay com som é bloqueado pelos browsers) e ativa o som
-  // no primeiro gesto da pessoa em qualquer parte da página — sem ter de tocar no vídeo.
+  // logo no primeiro gesto da pessoa em qualquer parte da página (mexer, scroll, toque).
   useEffect(() => {
     const v = vref.current;
     if (!v) return;
     v.muted = true;
     v.play().catch(() => {});
 
-    const events = ["pointerdown", "touchstart", "keydown", "scroll"];
+    const events = ["pointerdown", "touchstart", "keydown", "scroll", "mousemove"];
     const remove = () => events.forEach((e) => window.removeEventListener(e, unmute));
     function unmute() {
       const el = vref.current;
