@@ -128,6 +128,20 @@ export default function Candidatura() {
     // Uma só pergunta de escolha: avança sozinho, depois de mostrar a escolha.
     const solo = step.fields.length === 1 && f.type === "one";
     const stopNow = stopReason(f, ans);
+    // Passo da diferença: se quiser ajustar, volta ao passo do valor; se não, continua.
+    if (step.id === "liquido" && f.k === "ajustar") {
+      window.clearTimeout(timer.current);
+      const voltar = v.startsWith("Sim");
+      timer.current = window.setTimeout(() => {
+        if (voltar) {
+          const vi = steps.findIndex((s) => s.id === "valor");
+          go(vi >= 0 ? vi : Math.max(0, i - 1), "b");
+        } else {
+          go(i + 1, "f");
+        }
+      }, 340);
+      return;
+    }
     if (solo || stopNow) {
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => {
@@ -335,6 +349,21 @@ export default function Candidatura() {
               <div className="wcount">Pergunta {i + 1} de {steps.length}</div>
               <h3 id="wt" ref={titleRef} tabIndex={-1}>{step.title}</h3>
               {step.hint && <p className="whint">{step.hint}</p>}
+              {step.id === "liquido" && (
+                <div className="cmp">
+                  <div className="cmprow">
+                    <span>Com uma imobiliária tradicional</span>
+                    <b>{eur(valorN - valorN * COMISSAO)}</b>
+                    <small>depois da comissão habitual (≈5 % + IVA)</small>
+                  </div>
+                  <div className="cmprow hl">
+                    <span>Com a venda líquida da Qamar</span>
+                    <b>{eur(valorN)}</b>
+                    <small>recebe o valor por inteiro</small>
+                  </div>
+                  <p className="cmpdiff">São {eur(valorN * COMISSAO)} a mais no seu bolso.</p>
+                </div>
+              )}
               <div className="wfields" key={shake} data-shake={shake > 0 && tried ? "" : undefined}>
                 {step.fields.map(renderField)}
               </div>

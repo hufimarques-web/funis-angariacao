@@ -204,6 +204,17 @@ export const STEPS: Step[] = [
     fields: [{ k: "valor", type: "money" }],
   },
   {
+    id: "liquido",
+    title: "Veja a diferença no seu bolso",
+    hint: "Para uma venda pelo valor que escolheu.",
+    fields: [{
+      k: "ajustar", type: "one", label: "Quer mudar o valor que pediu?", opts: [
+        { v: "Não, mantenho o valor" },
+        { v: "Sim, quero ajustar" },
+      ],
+    }],
+  },
+  {
     id: "contacto",
     title: "Para quem ligamos?",
     hint: "Respondemos no próprio dia. Não partilhamos o seu contacto.",
