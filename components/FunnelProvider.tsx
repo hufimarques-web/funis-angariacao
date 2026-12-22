@@ -2,6 +2,7 @@
 
 import type { Answers } from "@/lib/form";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { trackLanding } from "@/lib/track";
 
 // Todas as respostas da candidatura (ver lib/form.ts), com os campos que as páginas seguintes usam.
 export type Lead = Answers & { nome: string; tel: string; concelho: string };
@@ -77,6 +78,7 @@ export function FunnelProvider({ base, children }: { base: string; children: Rea
     } catch {}
     setCampaign(tags);
     setReady(true);
+    trackLanding(base.replace(/^\//, ""));
   }, [KEY, base, receipt]);
 
   const addWatched = useCallback((s: number) => {
