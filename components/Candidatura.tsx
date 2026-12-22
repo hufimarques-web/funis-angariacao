@@ -219,7 +219,7 @@ export default function Candidatura() {
           {faixa && (
             <div className="mref">
               <div className="mreft">
-                Referência de mercado em {faixa.concelho}, {faixa.area} m²
+                Referência de mercado em {faixa.local}, {faixa.area} m²
               </div>
               <div className="mreffx">
                 {eur(faixa.baixo)} <span aria-hidden="true">–</span> {eur(faixa.alto)}
