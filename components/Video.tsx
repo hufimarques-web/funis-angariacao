@@ -27,12 +27,26 @@ export default function Video() {
   const maxT = useRef(0); // ponto mais à frente já visto (não deixa saltar para além disto)
   const fired = useRef<Set<string>>(new Set()); // marcos de medição já enviados
 
-  // Arranca sozinho em mudo assim que a pessoa entra (autoplay com som é bloqueado pelos browsers).
+  // Arranca sozinho em mudo (autoplay com som é bloqueado pelos browsers) e ativa o som
+  // no primeiro gesto da pessoa em qualquer parte da página — sem ter de tocar no vídeo.
   useEffect(() => {
     const v = vref.current;
     if (!v) return;
     v.muted = true;
     v.play().catch(() => {});
+
+    const events = ["pointerdown", "touchstart", "keydown", "scroll"];
+    const remove = () => events.forEach((e) => window.removeEventListener(e, unmute));
+    function unmute() {
+      const el = vref.current;
+      if (!el) return;
+      el.muted = false;
+      setMuted(false);
+      el.play().catch(() => {});
+      remove();
+    }
+    events.forEach((e) => window.addEventListener(e, unmute, { passive: true }));
+    return remove;
   }, []);
 
   // Medição (Meta): envia cada marco uma só vez.
@@ -115,7 +129,6 @@ export default function Video() {
         onEnded={() => setPlaying(false)}
       />
       {!playing && <span className="vplay" aria-hidden="true"><PlayIcon /></span>}
-      {muted && <span className="cap">🔊 Toque para ativar o som</span>}
     </div>
   );
 }
