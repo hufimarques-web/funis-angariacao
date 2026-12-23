@@ -49,15 +49,19 @@ export default function Video() {
     }
     events.forEach((e) => window.addEventListener(e, unmute, { passive: true }));
 
-    // Se a aba estava escondida (o browser adia o autoplay), tenta de novo ao voltar.
-    const onVis = () => {
-      if (document.visibilityState === "visible" && vref.current?.paused) tryPlay();
-    };
+    // Se o separador abriu em segundo plano, o browser adia o autoplay.
+    // Tenta de novo quando a página fica visível, ganha foco ou é reaberta.
+    const retry = () => { if (vref.current?.paused) tryPlay(); };
+    const onVis = () => { if (document.visibilityState === "visible") retry(); };
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", retry);
+    window.addEventListener("pageshow", retry);
 
     return () => {
       remove();
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", retry);
+      window.removeEventListener("pageshow", retry);
     };
   }, []);
 
@@ -148,6 +152,9 @@ export default function Video() {
         <span className="vplay" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M7 4.5 20 12 7 19.5Z" /></svg>
         </span>
+      )}
+      {muted && (
+        <span className="cap" aria-hidden="true">👆 Mexa no ecrã para ativar o som</span>
       )}
     </div>
   );
