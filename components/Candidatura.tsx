@@ -58,6 +58,7 @@ export default function Candidatura() {
   const [shake, setShake] = useState(0);
   const [sent, setSent] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [adjusting, setAdjusting] = useState(false); // passo "líquido": caixa inline para mudar o valor
   const titleRef = useRef<HTMLHeadingElement>(null);
   // Respostas mais recentes, para dois toques seguidos não se apagarem um ao outro.
   const live = useRef<Answers>(a);
@@ -126,7 +127,14 @@ export default function Candidatura() {
     return ans;
   };
   const set = (k: string, v: string | string[]) => { update(k, v); };
-  const stepOk = () => step.fields.every((f) => fieldOk(f, a));
+  const valorN = Number(digits(a.valor)) || 0;
+  const vMin = valorMin(a);
+  const vMinTxt = `${vMin.toLocaleString("pt-PT").replace(/\./g, " ")} €`;
+  const stepOk = () => {
+    // No passo "líquido", se abriu a caixa para ajustar, o novo valor tem de ser válido.
+    if (step.id === "liquido" && adjusting && valorN < vMin) return false;
+    return step.fields.every((f) => fieldOk(f, a));
+  };
   const stepStop = (ans: Answers) => {
     for (const f of step.fields) { const r = stopReason(f, ans); if (r) return r; }
     return null;
@@ -136,6 +144,7 @@ export default function Candidatura() {
     window.clearTimeout(timer.current);
     setDir(d);
     setTried(false);
+    setAdjusting(false);
     setIdx(n);
   }
 
@@ -158,18 +167,16 @@ export default function Candidatura() {
     // Uma só pergunta de escolha: avança sozinho, depois de mostrar a escolha.
     const solo = step.fields.length === 1 && f.type === "one";
     const stopNow = stopReason(f, ans);
-    // Passo da diferença: se quiser ajustar, volta ao passo do valor; se não, continua.
+    // Passo da diferença: se quiser ajustar, abre uma caixa aqui mesmo (não volta atrás);
+    // se mantiver o valor, continua.
     if (step.id === "liquido" && f.k === "ajustar") {
       window.clearTimeout(timer.current);
-      const voltar = v.startsWith("Sim");
-      timer.current = window.setTimeout(() => {
-        if (voltar) {
-          const vi = steps.findIndex((s) => s.id === "valor");
-          go(vi >= 0 ? vi : Math.max(0, i - 1), "b");
-        } else {
-          go(i + 1, "f");
-        }
-      }, 340);
+      if (v.startsWith("Sim")) {
+        setAdjusting(true);
+      } else {
+        setAdjusting(false);
+        timer.current = window.setTimeout(() => go(i + 1, "f"), 340);
+      }
       return;
     }
     if (solo || stopNow) {
@@ -227,9 +234,6 @@ export default function Candidatura() {
   }
 
   const bad = (f: Field) => tried && !fieldOk(f, a);
-  const valorN = Number(digits(a.valor)) || 0;
-  const vMin = valorMin(a);
-  const vMinTxt = `${vMin.toLocaleString("pt-PT").replace(/\./g, " ")} €`;
   const waHref = `${WHATSAPP.href}?text=${encodeURIComponent(waText(a))}`;
 
   function renderField(f: Field, fi: number) {
@@ -447,6 +451,24 @@ export default function Candidatura() {
               <div className="wfields" key={shake} data-shake={shake > 0 && tried ? "" : undefined}>
                 {step.fields.map(renderField)}
               </div>
+              {step.id === "liquido" && adjusting && (
+                <div className="cmpadj">
+                  <label htmlFor="valoraj">Escreva o novo valor que quer receber</label>
+                  <div className="money">
+                    <input
+                      id="valoraj"
+                      aria-label="Novo valor que quer receber"
+                      inputMode="numeric"
+                      placeholder={vMinTxt}
+                      autoFocus
+                      value={valorN ? valorN.toLocaleString("pt-PT").replace(/\./g, " ") : ""}
+                      onChange={(e) => set("valor", digits(e.target.value).slice(0, 9))}
+                    />
+                    <span>€</span>
+                  </div>
+                  {valorN > 0 && valorN < vMin && <p className="whint">A partir de {vMinTxt}.</p>}
+                </div>
+              )}
             </div>
           )}
         </div>

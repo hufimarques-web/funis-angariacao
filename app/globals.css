@@ -487,6 +487,8 @@ input::placeholder { color: #9B8B79; }
 .cmprow > small { grid-column: 1 / -1; font-size: 12px; color: var(--mute); }
 .cmprow.hl { background: rgba(198,166,125,.2); border-color: rgba(198,166,125,.55); }
 .cmpdiff { margin: 2px 0 0; text-align: center; font-size: 14.5px; color: #E4D8C6; }
+.cmpadj { margin-top: 14px; animation: up .4s cubic-bezier(.2,.8,.2,1) both; }
+.cmpadj > label { display: block; font-size: 13.5px; color: #E4D8C6; margin: 0 0 4px; }
 
 /* confirmações */
 .wcheck { display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; color: #E4D8C6; cursor: pointer; line-height: 1.45; }
