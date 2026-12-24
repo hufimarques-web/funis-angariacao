@@ -314,7 +314,10 @@ export default function Candidatura() {
               </div>
               <small>
                 Valor indicativo (~{faixa.m2.toLocaleString("pt-PT").replace(/\./g, " ")} €/m²): pode ter
-                desvios conforme o estado da casa, mas vem da média de custo por m² da sua zona.
+                desvios conforme o estado da casa, mas vem da média de custo por m² da sua zona.{" "}
+                {faixa.estimado && (String(a.area) === AREA_NAO_SEI
+                  ? `Como não indicou os m², esta estimativa usa a área média de um ${a.tipologia} — fica mais certa quando nos disser os metros exatos. `
+                  : "Esta estimativa fica mais certa com os m² exatos da casa. ")}
                 Escolha o valor que quer receber — o estudo de mercado confirma-o consigo.
               </small>
             </div>
