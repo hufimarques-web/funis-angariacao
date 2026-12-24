@@ -351,9 +351,7 @@ export default function Candidatura() {
           <p className="mmore">Quer pedir mais de 500 000 €? Escreva o valor em cima — não há limite.</p>
           {valorN >= vMin && (
             <div className="mnote" key={valorN > 0 ? "on" : "off"}>
-              <b>Fica com {eur(valorN)} por inteiro.</b> A comissão de mediação costuma rondar
-              os {eur(valorN * COMISSAO)} (≈5 % + IVA) sobre um valor destes. Aqui, a nossa
-              remuneração é paga por cima, pelo comprador, e não sai do que pediu.
+              <b>Fica com {eur(valorN)} por inteiro.</b>
             </div>
           )}
           {err}
