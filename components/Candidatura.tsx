@@ -295,12 +295,23 @@ export default function Candidatura() {
     if (f.type === "money") {
       const shown = valorN ? valorN.toLocaleString("pt-PT").replace(/\./g, " ") : "";
       const faixa = faixaPreco(a);
+      const areaRaw = String(a.area ?? "");
+      const semM2 = areaRaw === AREA_NAO_SEI;
+      // Só mostramos m² quando a pessoa os deu (escritos ou numa faixa). Sem m², não inventamos:
+      // passa a ser a média de preço da tipologia naquela zona.
+      const faixaArea = /^\d+$/.test(areaRaw)
+        ? `${areaRaw} m²`
+        : (AREA_FAIXAS as readonly string[]).includes(areaRaw)
+          ? areaRaw
+          : null;
       return (
         <div className={`wf ${bad(f) ? "bad" : ""}`} key={f.k}>
           {faixa && (
             <div className="mref">
               <div className="mreft">
-                Referência de mercado · {String(a.tipo)}{a.tipologia ? ` ${a.tipologia}` : ""} em {faixa.local} · {faixa.area} m²{faixa.estimado ? " (estimativa)" : ""}
+                {faixaArea
+                  ? <>Referência de mercado · {String(a.tipo)}{a.tipologia ? ` ${a.tipologia}` : ""} em {faixa.local} · {faixaArea}</>
+                  : <>Preço médio · {String(a.tipo)}{a.tipologia ? ` ${a.tipologia}` : ""} em {faixa.local}</>}
               </div>
               <div className="mreffx">
                 {eur(faixa.baixo)} <span aria-hidden="true">–</span> {eur(faixa.alto)}
@@ -315,8 +326,8 @@ export default function Candidatura() {
               <small>
                 Valor indicativo (~{faixa.m2.toLocaleString("pt-PT").replace(/\./g, " ")} €/m²): pode ter
                 desvios conforme o estado da casa, mas vem da média de custo por m² da sua zona.{" "}
-                {faixa.estimado && (String(a.area) === AREA_NAO_SEI
-                  ? `Como não indicou os m², esta estimativa usa a área média de um ${a.tipologia} — fica mais certa quando nos disser os metros exatos. `
+                {faixa.estimado && (semM2
+                  ? `Como não indicou os m², este é o preço médio de um ${a.tipologia} na sua zona — com os metros certos afinamos o valor para a sua casa. `
                   : "Esta estimativa fica mais certa com os m² exatos da casa. ")}
                 Escolha o valor que quer receber — o estudo de mercado confirma-o consigo.
               </small>
