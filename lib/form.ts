@@ -235,6 +235,7 @@ export const STEPS: Step[] = [
     fields: [
       { k: "nome", type: "text", label: "Nome completo", auto: "name", min: 5 },
       { k: "tel", type: "tel", label: "Telemóvel" },
+      { k: "hora", type: "one", cols: 3, label: "Melhor hora para falar", opts: [{ v: "Manhã" }, { v: "Tarde" }, { v: "Fim do dia" }] },
     ],
   },
 ];

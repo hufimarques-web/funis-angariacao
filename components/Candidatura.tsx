@@ -472,7 +472,7 @@ export default function Candidatura() {
                     </button>
                     <button type="button" className="wpick-b" onClick={() => setContactMode("form")}>
                       <span className="wpick-t">Preencher formulário</span>
-                      <small>Deixe o nome e o telemóvel e a nossa equipa liga-lhe.</small>
+                      <small>Deixe o nome, o telemóvel e a melhor hora, e a nossa equipa liga-lhe.</small>
                     </button>
                   </div>
                 </>
