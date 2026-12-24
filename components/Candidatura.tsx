@@ -143,7 +143,7 @@ export default function Candidatura() {
     const r = stepStop(a);
     if (r) { setDir("f"); setStop(r); return; }
     if (!stepOk()) { setTried(true); setShake((s) => s + 1); return; }
-    if (last) { if (finishWhatsApp()) window.open(waHref, "_blank", "noopener"); }
+    if (last) finishWhatsApp();
     else go(i + 1, "f");
   }
 
@@ -210,12 +210,12 @@ export default function Candidatura() {
     try { sessionStorage.removeItem(SAVE); } catch {}
   }
 
-  // Último passo: valida o nome, guarda no CRM e mostra o ecrã de "enviado".
-  // O WhatsApp abre pelo próprio clique (ligação nativa) ou pelo window.open (tecla Enter).
+  // Último passo: valida o nome, guarda no CRM e redireciona já para o WhatsApp.
   function finishWhatsApp(): boolean {
     if (!stepOk()) { setTried(true); setShake((s) => s + 1); return false; }
     sendLead();
     setSent(true);
+    window.location.href = waHref;
     return true;
   }
 
@@ -368,11 +368,9 @@ export default function Candidatura() {
                 <circle cx="32" cy="32" r="29" />
                 <path d="M19 33l9 9 17-19" />
               </svg>
-              <h3 id="wt">Está quase!</h3>
-              <p>Abrimos o WhatsApp com a sua candidatura escrita. Só precisa de a enviar e falamos hoje.</p>
-              <a className="cta" href={waHref} target="_blank" rel="noopener noreferrer">
-                Abrir o WhatsApp <WhatsIcon />
-              </a>
+              <h3 id="wt">A abrir o WhatsApp…</h3>
+              <p>Envie a mensagem e falamos hoje.</p>
+              <a className="alt" href={waHref}>Falar com a Qamar</a>
             </div>
           ) : stop ? (
             <div className={`wstep ${dir}`} key="stop">
@@ -419,9 +417,7 @@ export default function Candidatura() {
               <a
                 className={`cta ${stepOk() ? "" : "dim"}`}
                 href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => { if (!finishWhatsApp()) e.preventDefault(); }}
+                onClick={(e) => { e.preventDefault(); finishWhatsApp(); }}
               >
                 Enviar pelo WhatsApp <WhatsIcon />
               </a>
