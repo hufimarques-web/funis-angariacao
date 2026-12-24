@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { UNLOCK_AT, useFunnel } from "./FunnelProvider";
 import { track } from "@/lib/track";
 
-// VSL de produção. Em produção o ficheiro fica no Vercel Blob:
-// define NEXT_PUBLIC_VSL_URL com o URL do Blob. Local usa public/vsl.mp4.
+// VSL servido pelo próprio site (public/vsl-720.mp4, 24 MB, comprimido).
+// Fica na banda do projeto (~100 GB/mês grátis), sem depender do Vercel Blob.
 // Capa em public/vsl-capa.jpg.
-const VIDEO_SRC: string = process.env.NEXT_PUBLIC_VSL_URL || "/vsl.mp4";
+const VIDEO_SRC: string = "/vsl-720.mp4";
 
 export default function Video() {
   const { addWatched } = useFunnel();
