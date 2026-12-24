@@ -34,17 +34,20 @@ export default function Video() {
   useEffect(() => {
     const v = vref.current;
     if (!v) return;
+    // Browsers in-app (Instagram, Facebook, TikTok) só deixam arrancar sozinho em mudo e inline,
+    // e às vezes o atributo `muted` não vem no HTML inicial — garantimo-lo aqui antes de tentar.
     v.muted = true;
+    v.setAttribute("muted", "");
+    v.setAttribute("webkit-playsinline", "true");
     tryPlay();
+    // Alguns webviews só arrancam ao fim de um instante: tenta outra vez pouco depois.
+    const kick = window.setTimeout(() => { if (vref.current?.paused) tryPlay(); }, 500);
 
     const events = ["pointerdown", "touchstart", "keydown", "scroll", "mousemove"];
     const remove = () => events.forEach((e) => window.removeEventListener(e, unmute));
     function unmute() {
-      const el = vref.current;
-      if (!el) return;
-      el.muted = false;
-      setMuted(false);
-      tryPlay();
+      if (!vref.current) return;
+      start(true); // 1.º gesto na página: arranca com som (mudo se o browser recusar)
       remove();
     }
     events.forEach((e) => window.addEventListener(e, unmute, { passive: true }));
@@ -58,6 +61,7 @@ export default function Video() {
     window.addEventListener("pageshow", retry);
 
     return () => {
+      window.clearTimeout(kick);
       remove();
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("focus", retry);
@@ -101,19 +105,33 @@ export default function Video() {
     }
   }
 
-  // O vídeo já corre em mudo: o primeiro toque ativa o som. Depois, alterna play/pausa.
-  function toggle() {
+  // Arranca o vídeo por gesto da pessoa (toque, scroll…). Tenta com som, porque é um gesto;
+  // se o browser recusar o som (ou o aceitar e pausar logo, como alguns webviews fazem),
+  // toca em mudo para nunca ficar preso. É o mesmo caminho para o toque e para o 1.º gesto.
+  function start(withSound: boolean) {
     const v = vref.current;
     if (!v) return;
     setNeedsTap(false);
-    if (muted) {
-      v.muted = false;
-      setMuted(false);
-      tryPlay();
-      return;
-    }
-    if (v.paused) tryPlay();
-    else v.pause();
+    if (withSound) { v.muted = false; setMuted(false); }
+    const ensure = () => {
+      const el = vref.current;
+      if (!el || !el.paused) return; // já está a tocar
+      el.muted = true;
+      setMuted(true);
+      el.play().catch(() => setNeedsTap(true));
+    };
+    const p = v.play();
+    if (p && typeof p.catch === "function") p.catch(ensure);
+    window.setTimeout(ensure, 300);
+  }
+
+  // Toque no vídeo: parado → arranca; a tocar em mudo → ativa o som; a tocar com som → pausa.
+  function toggle() {
+    const v = vref.current;
+    if (!v) return;
+    if (v.paused) { start(true); return; }
+    if (muted) { v.muted = false; setMuted(false); return; }
+    v.pause();
   }
 
   return (
@@ -148,13 +166,16 @@ export default function Video() {
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
       />
-      {needsTap && (
+      {!playing && (
         <span className="vplay" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M7 4.5 20 12 7 19.5Z" /></svg>
         </span>
       )}
-      {muted && (
-        <span className="cap" aria-hidden="true">👆 Mexa no ecrã para ativar o som</span>
+      {!playing && (
+        <span className="vhint" aria-hidden="true">Toque para ver o vídeo</span>
+      )}
+      {playing && muted && (
+        <span className="cap" aria-hidden="true">👆 Toque para ativar o som</span>
       )}
     </div>
   );
