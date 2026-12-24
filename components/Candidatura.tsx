@@ -56,9 +56,10 @@ export default function Candidatura() {
   const [tried, setTried] = useState(false);
   const [stop, setStop] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<null | "wa" | "form">(null);
   const [loaded, setLoaded] = useState(false);
   const [adjusting, setAdjusting] = useState(false); // passo "líquido": caixa inline para mudar o valor
+  const [contactMode, setContactMode] = useState<null | "form">(null); // último passo: escolha vs formulário
   const titleRef = useRef<HTMLHeadingElement>(null);
   // Respostas mais recentes, para dois toques seguidos não se apagarem um ao outro.
   const live = useRef<Answers>(a);
@@ -145,19 +146,23 @@ export default function Candidatura() {
     setDir(d);
     setTried(false);
     setAdjusting(false);
+    setContactMode(null);
     setIdx(n);
   }
 
   function next() {
     const r = stepStop(a);
     if (r) { setDir("f"); setStop(r); return; }
+    // Último passo: só o formulário usa o Enter/Continuar (valida); no ecrã de escolha usam-se os botões.
+    if (last) { if (contactMode === "form") finishForm(); return; }
     if (!stepOk()) { setTried(true); setShake((s) => s + 1); return; }
-    if (last) finishWhatsApp();
-    else go(i + 1, "f");
+    go(i + 1, "f");
   }
 
   function back() {
     if (stop) { setDir("b"); setStop(null); return; }
+    // Do formulário, voltar atrás regressa ao ecrã de escolha (não ao passo anterior).
+    if (last && contactMode === "form") { setContactMode(null); return; }
     if (i === 0) close();
     else go(i - 1, "b");
   }
@@ -224,12 +229,19 @@ export default function Candidatura() {
     try { sessionStorage.removeItem(SAVE); } catch {}
   }
 
-  // Último passo: valida o nome, guarda no CRM e redireciona já para o WhatsApp.
+  // WhatsApp: guarda no CRM e abre já a conversa. Não pede nome nem hora.
   function finishWhatsApp(): boolean {
+    sendLead();
+    setSent("wa");
+    window.location.href = waHref;
+    return true;
+  }
+
+  // Formulário: valida nome + hora, guarda no CRM e mostra a confirmação (sem WhatsApp).
+  function finishForm(): boolean {
     if (!stepOk()) { setTried(true); setShake((s) => s + 1); return false; }
     sendLead();
-    setSent(true);
-    window.location.href = waHref;
+    setSent("form");
     return true;
   }
 
@@ -401,7 +413,7 @@ export default function Candidatura() {
         onSubmit={(e) => { e.preventDefault(); if (!sent) next(); }}
       >
         <header className="wtop">
-          <button type="button" className="wnav" onClick={back} aria-label={i === 0 && !stop ? "Fechar" : "Voltar"} disabled={sent}>
+          <button type="button" className="wnav" onClick={back} aria-label={i === 0 && !stop ? "Fechar" : "Voltar"} disabled={!!sent}>
             <Arrow />
           </button>
           <div className="wbar" aria-hidden="true">
@@ -417,9 +429,19 @@ export default function Candidatura() {
                 <circle cx="32" cy="32" r="29" />
                 <path d="M19 33l9 9 17-19" />
               </svg>
-              <h3 id="wt">A abrir o WhatsApp…</h3>
-              <p>Envie a mensagem e falamos hoje.</p>
-              <a className="alt" href={waHref}>Falar com a Qamar</a>
+              {sent === "form" ? (
+                <>
+                  <h3 id="wt">Candidatura enviada!</h3>
+                  <p>Recebemos o seu pedido. A nossa equipa entra em contacto consigo no próprio dia.</p>
+                  <a className="alt" href={waHref}>Prefere já? Falar por WhatsApp</a>
+                </>
+              ) : (
+                <>
+                  <h3 id="wt">A abrir o WhatsApp…</h3>
+                  <p>Envie a mensagem e falamos hoje.</p>
+                  <a className="alt" href={waHref}>Falar com a Qamar</a>
+                </>
+              )}
             </div>
           ) : stop ? (
             <div className={`wstep ${dir}`} key="stop">
@@ -427,6 +449,34 @@ export default function Candidatura() {
               <h3 id="wt" ref={titleRef} tabIndex={-1}>Por agora, não conseguimos ajudar.</h3>
               <p className="whint">{stop}</p>
               <p className="whint">Se se enganou na resposta, volte atrás e corrija.</p>
+            </div>
+          ) : step.id === "contacto" ? (
+            <div className={`wstep ${dir}`} key="contacto">
+              <div className="wcount">Pergunta {i + 1} de {steps.length}</div>
+              {contactMode === "form" ? (
+                <>
+                  <h3 id="wt" ref={titleRef} tabIndex={-1}>Deixe os seus dados</h3>
+                  <p className="whint">Preenchemos a sua candidatura e a nossa equipa entra em contacto consigo no próprio dia.</p>
+                  <div className="wfields" key={shake} data-shake={shake > 0 && tried ? "" : undefined}>
+                    {step.fields.map(renderField)}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3 id="wt" ref={titleRef} tabIndex={-1}>Como prefere avançar?</h3>
+                  <p className="whint">Escolha a forma mais cómoda — respondemos no próprio dia.</p>
+                  <div className="wpick">
+                    <button type="button" className="wpick-b wa" onClick={() => finishWhatsApp()}>
+                      <span className="wpick-t"><WhatsIcon /> Enviar pelo WhatsApp</span>
+                      <small>Abrimos a conversa com o pedido já escrito. Não precisa de dar o nome.</small>
+                    </button>
+                    <button type="button" className="wpick-b" onClick={() => setContactMode("form")}>
+                      <span className="wpick-t">Preencher formulário</span>
+                      <small>Deixe o nome e a melhor hora e a nossa equipa liga-lhe.</small>
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <div className={`wstep ${dir}`} key={step.id}>
@@ -473,7 +523,7 @@ export default function Candidatura() {
           )}
         </div>
 
-        {!sent && (
+        {!sent && (stop || !last || contactMode === "form") && (
           <footer className="wfoot">
             {stop ? (
               <>
@@ -481,13 +531,13 @@ export default function Candidatura() {
                 <a className="alt" href={WHATSAPP.href}>Falar por WhatsApp</a>
               </>
             ) : last ? (
-              <a
+              <button
+                type="button"
                 className={`cta ${stepOk() ? "" : "dim"}`}
-                href={waHref}
-                onClick={(e) => { e.preventDefault(); finishWhatsApp(); }}
+                onClick={() => finishForm()}
               >
-                Enviar pelo WhatsApp <WhatsIcon />
-              </a>
+                Enviar candidatura <Arrow />
+              </button>
             ) : (
               <button type="submit" className={`cta ${stepOk() ? "" : "dim"}`}>
                 Continuar <Arrow />

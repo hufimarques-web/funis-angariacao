@@ -489,6 +489,16 @@ input::placeholder { color: #9B8B79; }
 .cmpdiff { margin: 2px 0 0; text-align: center; font-size: 14.5px; color: #E4D8C6; }
 .cmpadj { margin-top: 14px; animation: up .4s cubic-bezier(.2,.8,.2,1) both; }
 .cmpadj > label { display: block; font-size: 13.5px; color: #E4D8C6; margin: 0 0 4px; }
+.wpick { display: grid; gap: 12px; margin-top: 6px; }
+.wpick-b { display: grid; gap: 4px; text-align: left; width: 100%; padding: 16px 18px; border-radius: 16px; border: 1px solid rgba(249,247,242,.22); background: rgba(249,247,242,.05); color: var(--ivory); cursor: pointer; transition: border-color .2s, background .2s, transform .1s; }
+.wpick-b:hover { border-color: rgba(249,247,242,.5); background: rgba(249,247,242,.08); }
+.wpick-b:active { transform: scale(.99); }
+.wpick-t { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+.wpick-t svg { width: 20px; height: 20px; }
+.wpick-b small { color: var(--mute); font-size: 13px; line-height: 1.35; }
+.wpick-b.wa { background: rgba(37, 211, 102, .12); border-color: rgba(37, 211, 102, .5); }
+.wpick-b.wa:hover { background: rgba(37, 211, 102, .18); border-color: rgba(37, 211, 102, .75); }
+.wpick-b.wa .wpick-t svg { fill: #25D366; }
 
 /* confirmações */
 .wcheck { display: flex; gap: 12px; align-items: flex-start; font-size: 14.5px; color: #E4D8C6; cursor: pointer; line-height: 1.45; }
