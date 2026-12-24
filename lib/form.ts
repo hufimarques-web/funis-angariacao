@@ -216,12 +216,11 @@ export const STEPS: Step[] = [
   },
   {
     id: "contacto",
-    title: "Para quem ligamos?",
-    hint: "Respondemos no próprio dia. Não partilhamos o seu contacto.",
+    title: "Falta só o seu nome",
+    hint: "A seguir abrimos o WhatsApp com o seu pedido já escrito — é só enviar. Respondemos no próprio dia.",
     fields: [
       { k: "nome", type: "text", label: "Nome completo", auto: "name", min: 5 },
-      { k: "tel", type: "tel", label: "Telemóvel (WhatsApp)" },
-      { k: "hora", type: "one", cols: 3, label: "Melhor hora para ligar", opts: [{ v: "Manhã" }, { v: "Tarde" }, { v: "Fim do dia" }] },
+      { k: "hora", type: "one", cols: 3, label: "Melhor hora para falar", opts: [{ v: "Manhã" }, { v: "Tarde" }, { v: "Fim do dia" }] },
     ],
   },
 ];

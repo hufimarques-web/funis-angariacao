@@ -12,10 +12,42 @@ import { track, trackStd } from "@/lib/track";
 import { faixaPreco } from "@/lib/precos";
 import { Arrow } from "./ui";
 
+// Mensagem já escrita para o WhatsApp, com o resumo da candidatura.
+// Assim a pessoa só confirma o envio — e ficamos logo com o contacto dela.
+function waText(a: Answers): string {
+  const nome = String(a.nome || "").trim();
+  const terreno = a.tipo === "Terreno";
+  const L: string[] = ["Olá, Qamar! Quero vender o meu imóvel e avançar com a venda líquida.", ""];
+  const imovel = terreno
+    ? `Terreno${a.terrenoTipo ? ` · ${a.terrenoTipo}` : ""}`
+    : `${a.tipo || "Imóvel"}${a.tipologia ? ` ${a.tipologia}` : ""}`;
+  L.push(`• Imóvel: ${imovel}`);
+  const zona = [a.freguesia, a.concelho].map((x) => String(x || "").trim()).filter(Boolean).join(", ");
+  if (zona) L.push(`• Zona: ${zona}`);
+  if (terreno) { if (a.terrenoArea) L.push(`• Área: ${a.terrenoArea}`); }
+  else if (a.area) L.push(`• Área: ${String(a.area).trim()} m²`);
+  if (!terreno && a.estado) L.push(`• Estado: ${a.estado}`);
+  const vN = Number(digits(a.valor)) || 0;
+  if (vN) L.push(`• Valor que quero receber: ${eur(vN)}`);
+  if (a.prazo) L.push(`• Prazo: ${a.prazo}`);
+  L.push("");
+  if (nome) L.push(`Sou ${nome}.`);
+  if (a.hora) L.push(`Melhor hora para falar: ${String(a.hora).toLowerCase()}.`);
+  return L.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function WhatsIcon() {
+  return (
+    <svg className="arr" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M17.5 14.4c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.96-.95 1.16-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.14-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51l-.57-.01c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.77-.72 2.02-1.42.25-.7.25-1.29.17-1.42-.07-.13-.27-.2-.57-.35M12.05 21.5h-.01a9.4 9.4 0 01-4.8-1.32l-.34-.2-3.57.93.96-3.48-.22-.36a9.38 9.38 0 01-1.44-5c0-5.18 4.22-9.4 9.42-9.4a9.4 9.4 0 019.4 9.41c0 5.19-4.22 9.41-9.4 9.41m8-17.4A11.33 11.33 0 0012.05.75C5.8.75.72 5.83.72 12.08c0 2 .52 3.95 1.52 5.67L.63 23.25l5.65-1.48a11.3 11.3 0 005.76 1.57h.01c6.25 0 11.33-5.08 11.33-11.33 0-3.03-1.18-5.87-3.32-8.02" />
+    </svg>
+  );
+}
+
 // Passo 3 · Candidatura, uma pergunta de cada vez (abre por cima da oferta).
 export default function Candidatura() {
   const router = useRouter();
-  const { setLead, unlocked, ready, base, campaign } = useFunnel();
+  const { unlocked, ready, base, campaign } = useFunnel();
   const SAVE = `qamar-candidatura:${base}`;
 
   const [a, setA] = useState<Answers>({});
@@ -24,9 +56,7 @@ export default function Candidatura() {
   const [tried, setTried] = useState(false);
   const [stop, setStop] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
-  const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
-  const [sendError, setSendError] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   // Respostas mais recentes, para dois toques seguidos não se apagarem um ao outro.
@@ -113,7 +143,7 @@ export default function Candidatura() {
     const r = stepStop(a);
     if (r) { setDir("f"); setStop(r); return; }
     if (!stepOk()) { setTried(true); setShake((s) => s + 1); return; }
-    if (last) submit();
+    if (last) { if (finishWhatsApp()) window.open(waHref, "_blank", "noopener"); }
     else go(i + 1, "f");
   }
 
@@ -160,36 +190,40 @@ export default function Candidatura() {
     set(f.k, nextV);
   }
 
-  async function submit() {
-    setSending(true);
-    setSendError(false);
-    const body = { ...a, funil: base.replace(/^\//, ""), tel: digits(a.tel), valor: digits(a.valor) };
+  // Guarda a candidatura completa no CRM (o telemóvel vem depois pela conversa de WhatsApp).
+  // Fica a correr em segundo plano para não atrasar a abertura do WhatsApp.
+  const savedRef = useRef(false);
+  function sendLead() {
+    if (savedRef.current) return;
+    savedRef.current = true;
+    const body = { ...a, funil: base.replace(/^\//, ""), tel: "", valor: digits(a.valor) };
     try {
-      const r = await fetch("/api/candidatura", {
+      fetch("/api/candidatura", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...body, ...campaign, videoDesbloqueado: unlocked }),
-      });
-      if (!r.ok) throw new Error();
-      const j = await r.json().catch(() => ({}));
-      if (j.ok !== true || typeof j.ref !== "string" || !j.ref) throw new Error();
-      // Meta Pixel: lead com o valor pedido (para otimizar por leads de maior valor).
-      trackStd("Lead", { value: Number(digits(a.valor)) || 0, currency: "EUR", content_name: body.funil });
-      // `ref` é o número da angariação no CRM, para a marcação ficar ligada a ela.
-      setLead({ ...body, nome: String(a.nome).trim(), tel: digits(a.tel), concelho: String(a.concelho), ref: typeof j.ref === "string" ? j.ref : "" });
-      try { sessionStorage.removeItem(SAVE); } catch {}
-      setSent(true);
-      timer.current = window.setTimeout(() => router.push(`${base}/marcacao`), 1500);
-    } catch {
-      setSendError(true);
-      setSending(false);
-    }
+        keepalive: true,
+      }).catch(() => {});
+    } catch {}
+    // Meta Pixel: lead com o valor pedido (para otimizar por leads de maior valor).
+    trackStd("Lead", { value: Number(digits(a.valor)) || 0, currency: "EUR", content_name: body.funil });
+    try { sessionStorage.removeItem(SAVE); } catch {}
+  }
+
+  // Último passo: valida o nome, guarda no CRM e mostra o ecrã de "enviado".
+  // O WhatsApp abre pelo próprio clique (ligação nativa) ou pelo window.open (tecla Enter).
+  function finishWhatsApp(): boolean {
+    if (!stepOk()) { setTried(true); setShake((s) => s + 1); return false; }
+    sendLead();
+    setSent(true);
+    return true;
   }
 
   const bad = (f: Field) => tried && !fieldOk(f, a);
   const valorN = Number(digits(a.valor)) || 0;
   const vMin = valorMin(a);
   const vMinTxt = `${vMin.toLocaleString("pt-PT").replace(/\./g, " ")} €`;
+  const waHref = `${WHATSAPP.href}?text=${encodeURIComponent(waText(a))}`;
 
   function renderField(f: Field, fi: number) {
     const msg = f.type === "money" ? `Indique o valor que quer receber (a partir de ${vMinTxt}).` : fieldMsg[f.type];
@@ -315,10 +349,10 @@ export default function Candidatura() {
     <div className="sheet" onClick={(e) => e.target === e.currentTarget && close()}>
       <form
         className="wiz" role="dialog" aria-modal="true" aria-labelledby="wt" noValidate
-        onSubmit={(e) => { e.preventDefault(); if (!sending && !sent) next(); }}
+        onSubmit={(e) => { e.preventDefault(); if (!sent) next(); }}
       >
         <header className="wtop">
-          <button type="button" className="wnav" onClick={back} aria-label={i === 0 && !stop ? "Fechar" : "Voltar"} disabled={sending || sent}>
+          <button type="button" className="wnav" onClick={back} aria-label={i === 0 && !stop ? "Fechar" : "Voltar"} disabled={sent}>
             <Arrow />
           </button>
           <div className="wbar" aria-hidden="true">
@@ -334,8 +368,11 @@ export default function Candidatura() {
                 <circle cx="32" cy="32" r="29" />
                 <path d="M19 33l9 9 17-19" />
               </svg>
-              <h3 id="wt">Candidatura enviada.</h3>
-              <p>Vamos analisar a sua casa e responder hoje.</p>
+              <h3 id="wt">Está quase!</h3>
+              <p>Abrimos o WhatsApp com a sua candidatura escrita. Só precisa de a enviar e falamos hoje.</p>
+              <a className="cta" href={waHref} target="_blank" rel="noopener noreferrer">
+                Abrir o WhatsApp <WhatsIcon />
+              </a>
             </div>
           ) : stop ? (
             <div className={`wstep ${dir}`} key="stop">
@@ -378,13 +415,20 @@ export default function Candidatura() {
                 <button type="button" className="cta" onClick={back}>Mudar a resposta</button>
                 <a className="alt" href={WHATSAPP.href}>Falar por WhatsApp</a>
               </>
+            ) : last ? (
+              <a
+                className={`cta ${stepOk() ? "" : "dim"}`}
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => { if (!finishWhatsApp()) e.preventDefault(); }}
+              >
+                Enviar pelo WhatsApp <WhatsIcon />
+              </a>
             ) : (
-              <>
-                {sendError && <div className="werr" role="alert">Não foi possível enviar. Tente outra vez.</div>}
-                <button type="submit" className={`cta ${stepOk() ? "" : "dim"}`} disabled={sending}>
-                  {sending ? "A enviar…" : last ? "Enviar candidatura" : "Continuar"} <Arrow />
-                </button>
-              </>
+              <button type="submit" className={`cta ${stepOk() ? "" : "dim"}`}>
+                Continuar <Arrow />
+              </button>
             )}
           </footer>
         )}
