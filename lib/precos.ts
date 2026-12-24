@@ -9,7 +9,7 @@
 // (idealista.pt/media/relatorios-preco-habitacao/venda/aveiro/<concelho>/) e
 // mete aqui o €/m² mais recente. Só é preciso mexer neste ficheiro.
 
-import { type Answers, digits, isTerreno } from "./form";
+import { type Answers, digits, isTerreno, AREA_NAO_SEI } from "./form";
 
 export const PRECO_FONTE = "índices de preços à venda do Idealista";
 export const PRECO_PERIODO = "2026";
@@ -165,6 +165,40 @@ const ZONAS: Zona[] = [
   { concelho: "Vagos", match: ["vagos", "santo antonio"], nome: "Vagos", fator: 1.0 },
 ];
 
+// Valor central de m² para cada faixa de área (quem não sabe os m² exatos).
+const AREA_FAIXA_M2: Record<string, number> = {
+  "Até 60 m²": 50,
+  "60 a 90 m²": 75,
+  "90 a 120 m²": 105,
+  "120 a 160 m²": 140,
+  "160 a 200 m²": 180,
+  "Mais de 200 m²": 240,
+};
+
+// Área típica por tipologia (Região de Aveiro), para estimar quando não há m² nenhuns.
+const AREA_TIPICA: Record<string, number> = {
+  T0: 42,
+  T1: 62,
+  T2: 90,
+  T3: 120,
+  T4: 160,
+  "T5 ou mais": 210,
+};
+
+// Converte a resposta da área num nº de m² para a conta.
+// `exato` diz se a pessoa deu os m² (vs. uma faixa ou estimativa por tipologia).
+export function areaM2(a: Answers): { m2: number; exato: boolean } | null {
+  const s = String(a.area ?? "").trim();
+  if (s && s !== AREA_NAO_SEI && AREA_FAIXA_M2[s]) return { m2: AREA_FAIXA_M2[s], exato: false };
+  if (s && s !== AREA_NAO_SEI) {
+    const n = Number(digits(s));
+    if (Number.isFinite(n) && n >= 15 && n <= 2000) return { m2: n, exato: true };
+  }
+  // Não sabe os m² (ou valor irrealista): estima pela tipologia da casa.
+  const tip = AREA_TIPICA[typeof a.tipologia === "string" ? a.tipologia : ""];
+  return tip ? { m2: tip, exato: false } : null;
+}
+
 // Tira acentos e normaliza, para comparar o que a pessoa escreveu.
 const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
@@ -186,6 +220,7 @@ export type Faixa = {
   alto: number; // extremo superior
   m2: number; // €/m² usado (já com os ajustes de zona e estado)
   area: number; // área usada, em m²
+  estimado: boolean; // true se a área foi uma faixa/estimativa (não os m² exatos)
   local: string; // rótulo da zona (freguesia se reconhecida, senão o concelho)
 };
 
@@ -201,8 +236,8 @@ export function faixaPreco(a: Answers): Faixa | null {
   if (isTerreno(a)) return null;
   const concelho = typeof a.concelho === "string" ? a.concelho : "";
   const base = PRECO_M2[concelho];
-  const area = Number(digits(a.area));
-  if (!base || !Number.isFinite(area) || area < 15 || area > 2000) return null;
+  const area = areaM2(a);
+  if (!base || !area) return null;
 
   const estadoFator = ESTADO_FATOR[typeof a.estado === "string" ? a.estado : ""] ?? 0.95;
   const tipoFator = TIPOLOGIA_FATOR[typeof a.tipologia === "string" ? a.tipologia : ""] ?? 1;
@@ -210,13 +245,16 @@ export function faixaPreco(a: Answers): Faixa | null {
   const zonaFator = zona?.fator ?? 1;
 
   const m2 = Math.round(base * zonaFator * estadoFator * tipoFator);
-  const meio = m2 * area;
+  // Quando a área é estimada, alarga a faixa (±15 %) para não dar falsa precisão.
+  const margem = area.exato ? 0.1 : 0.15;
+  const meio = m2 * area.m2;
   return {
-    baixo: milhar(meio * 0.9),
+    baixo: milhar(meio * (1 - margem)),
     meio: milhar(meio),
-    alto: milhar(meio * 1.1),
+    alto: milhar(meio * (1 + margem)),
     m2,
-    area,
+    area: area.m2,
+    estimado: !area.exato,
     local: zona ? zona.nome : concelho,
   };
 }

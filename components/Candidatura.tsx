@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { COMISSAO, WHATSAPP, eur } from "@/lib/content";
 import {
-  type Answers, type Field, VALOR_BARRA,
+  type Answers, type Field, VALOR_BARRA, AREA_FAIXAS, AREA_NAO_SEI,
   digits, fieldMsg, fieldOk, stopReason, visibleSteps, valorMin,
 } from "@/lib/form";
 import { useFunnel } from "./FunnelProvider";
@@ -190,6 +190,13 @@ export default function Candidatura() {
     set(f.k, nextV);
   }
 
+  // Escolher uma faixa de área (ou "não sei") avança sozinho, como uma pergunta de escolha.
+  function pickArea(f: Field, v: string) {
+    update(f.k, v);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { if (!last) go(i + 1, "f"); }, 340);
+  }
+
   // Guarda a candidatura completa no CRM (o telemóvel vem depois pela conversa de WhatsApp).
   // Fica a correr em segundo plano para não atrasar a abertura do WhatsApp.
   const savedRef = useRef(false);
@@ -259,6 +266,32 @@ export default function Candidatura() {
       );
     }
 
+    if (f.type === "area") {
+      const cur = String(a[f.k] ?? "");
+      const exato = /^\d+$/.test(cur);
+      return (
+        <div className={`wf ${bad(f) ? "bad" : ""}`} key={f.k}>
+          <label className="wlab" htmlFor="w-area">{f.label}</label>
+          <div className="winput">
+            <input
+              id="w-area" inputMode="numeric" autoComplete="off" placeholder={f.placeholder}
+              value={exato ? cur : ""} autoFocus
+              onChange={(e) => set(f.k, digits(e.target.value).slice(0, 4))}
+            />
+            {exato && fieldOk(f, a) && <i className="ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></i>}
+          </div>
+          <div className="areaor">ou escolha uma opção</div>
+          <div className="areafx" role="group" aria-label="Faixa de área">
+            {AREA_FAIXAS.map((o) => (
+              <button key={o} type="button" className={`achip ${cur === o ? "on" : ""}`} onClick={() => pickArea(f, o)}>{o}</button>
+            ))}
+            <button type="button" className={`achip wide ${cur === AREA_NAO_SEI ? "on" : ""}`} onClick={() => pickArea(f, AREA_NAO_SEI)}>{AREA_NAO_SEI}</button>
+          </div>
+          {err}
+        </div>
+      );
+    }
+
     if (f.type === "money") {
       const shown = valorN ? valorN.toLocaleString("pt-PT").replace(/\./g, " ") : "";
       const faixa = faixaPreco(a);
@@ -267,7 +300,7 @@ export default function Candidatura() {
           {faixa && (
             <div className="mref">
               <div className="mreft">
-                Referência de mercado · {String(a.tipo)}{a.tipologia ? ` ${a.tipologia}` : ""} em {faixa.local} · {faixa.area} m²
+                Referência de mercado · {String(a.tipo)}{a.tipologia ? ` ${a.tipologia}` : ""} em {faixa.local} · {faixa.area} m²{faixa.estimado ? " (estimativa)" : ""}
               </div>
               <div className="mreffx">
                 {eur(faixa.baixo)} <span aria-hidden="true">–</span> {eur(faixa.alto)}

@@ -11,10 +11,24 @@ export type Field =
   | { k: string; type: "one"; label?: string; opts: Opt[]; cols?: 1 | 2 | 3 }
   | { k: string; type: "many"; label?: string; opts: Opt[]; none?: string }
   | { k: string; type: "text"; label: string; placeholder?: string; auto?: string; min?: number }
+  | { k: string; type: "area"; label: string; placeholder?: string }
   | { k: string; type: "money"; label?: string }
   | { k: string; type: "tel"; label: string }
   | { k: string; type: "email"; label: string }
   | { k: string; type: "check"; label: string };
+
+// Faixas de área, para quem não sabe os m² exatos. Cada uma vale um valor central
+// (ver precos.ts) para a calculadora. Quem sabe os m² escreve-os na caixa.
+export const AREA_FAIXAS = [
+  "Até 60 m²",
+  "60 a 90 m²",
+  "90 a 120 m²",
+  "120 a 160 m²",
+  "160 a 200 m²",
+  "Mais de 200 m²",
+] as const;
+export const AREA_NAO_SEI = "Não sei os m²";
+export const AREA_OPCOES: readonly string[] = [...AREA_FAIXAS, AREA_NAO_SEI];
 
 export type Step = {
   id: string;
@@ -69,9 +83,9 @@ export const STEPS: Step[] = [
   {
     id: "area",
     title: "Qual é a área da casa?",
-    hint: "Área bruta aproximada, em metros quadrados. Um valor redondo chega.",
+    hint: "Área bruta aproximada. Se não souber ao certo, escolha uma faixa — ou siga sem os m².",
     when: (a) => !isTerreno(a),
-    fields: [{ k: "area", type: "text", label: "Área (m²)", placeholder: "Ex.: 90", auto: "off", min: 2 }],
+    fields: [{ k: "area", type: "area", label: "Área bruta (m²)", placeholder: "Ex.: 90" }],
   },
 
   // ---- Terreno ----
@@ -243,6 +257,12 @@ export function fieldOk(f: Field, a: Answers): boolean {
     case "one": return f.opts.some((o) => o.v === v);
     case "many": return Array.isArray(v) && v.length > 0 && v.every((x) => f.opts.some((o) => o.v === x));
     case "text": { const s = str(v); return s.length >= (f.min ?? 2) && s.length < 160; }
+    case "area": {
+      const s = str(v);
+      if (AREA_OPCOES.includes(s)) return true; // escolheu uma faixa ou "não sei"
+      const n = Number(digits(s));
+      return Number.isFinite(n) && n >= 15 && n <= 2000; // escreveu os m²
+    }
     case "money": { const n = Number(digits(v)); return n >= valorMin(a); }
     case "tel": return /^[29]\d{8}$/.test(digits(v));
     case "email": return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(str(v)) && str(v).length < 160;
@@ -254,6 +274,7 @@ export const fieldMsg: Record<Field["type"], string> = {
   one: "Escolha uma opção.",
   many: "Escolha pelo menos uma opção.",
   text: "Preencha este campo.",
+  area: "Escreva os m² ou escolha uma opção abaixo.",
   money: "Indique o valor que quer receber.",
   tel: "Número português com 9 dígitos.",
   email: "Escreva um e-mail válido.",
