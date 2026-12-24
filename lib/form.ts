@@ -234,7 +234,7 @@ export const STEPS: Step[] = [
     hint: "A seguir abrimos o WhatsApp com o seu pedido já escrito — é só enviar. Respondemos no próprio dia.",
     fields: [
       { k: "nome", type: "text", label: "Nome completo", auto: "name", min: 5 },
-      { k: "hora", type: "one", cols: 3, label: "Melhor hora para falar", opts: [{ v: "Manhã" }, { v: "Tarde" }, { v: "Fim do dia" }] },
+      { k: "tel", type: "tel", label: "Telemóvel" },
     ],
   },
 ];

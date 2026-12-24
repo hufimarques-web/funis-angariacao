@@ -215,7 +215,7 @@ export default function Candidatura() {
   function sendLead() {
     if (savedRef.current) return;
     savedRef.current = true;
-    const body = { ...a, funil: base.replace(/^\//, ""), tel: "", valor: digits(a.valor) };
+    const body = { ...a, funil: base.replace(/^\//, ""), tel: digits(a.tel), valor: digits(a.valor) };
     try {
       fetch("/api/candidatura", {
         method: "POST",
@@ -472,7 +472,7 @@ export default function Candidatura() {
                     </button>
                     <button type="button" className="wpick-b" onClick={() => setContactMode("form")}>
                       <span className="wpick-t">Preencher formulário</span>
-                      <small>Deixe o nome e a melhor hora e a nossa equipa liga-lhe.</small>
+                      <small>Deixe o nome e o telemóvel e a nossa equipa liga-lhe.</small>
                     </button>
                   </div>
                 </>
