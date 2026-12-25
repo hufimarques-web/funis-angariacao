@@ -211,31 +211,36 @@ export default function Candidatura() {
     timer.current = window.setTimeout(() => { if (!last) go(i + 1, "f"); }, 340);
   }
 
-  // Guarda a candidatura completa no CRM (o telemóvel vem depois pela conversa de WhatsApp).
-  // Fica a correr em segundo plano para não atrasar a abertura do WhatsApp.
   const savedRef = useRef(false);
-  function sendLead() {
-    if (savedRef.current) return;
+  // Guarda a candidatura no CRM. Devolve a promessa do pedido, para quem precise
+  // de esperar que termine antes de sair da página (ex.: abrir o WhatsApp).
+  function sendLead(): Promise<void> {
+    if (savedRef.current) return Promise.resolve();
     savedRef.current = true;
     const body = { ...a, funil: base.replace(/^\//, ""), tel: digits(a.tel), valor: digits(a.valor) };
+    // Meta Pixel: lead com o valor pedido (para otimizar por leads de maior valor).
+    trackStd("Lead", { value: Number(digits(a.valor)) || 0, currency: "EUR", content_name: body.funil });
+    try { sessionStorage.removeItem(SAVE); } catch {}
     try {
-      fetch("/api/candidatura", {
+      return fetch("/api/candidatura", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...body, ...campaign, videoDesbloqueado: unlocked }),
         keepalive: true,
-      }).catch(() => {});
-    } catch {}
-    // Meta Pixel: lead com o valor pedido (para otimizar por leads de maior valor).
-    trackStd("Lead", { value: Number(digits(a.valor)) || 0, currency: "EUR", content_name: body.funil });
-    try { sessionStorage.removeItem(SAVE); } catch {}
+      }).then(() => {}).catch(() => {});
+    } catch {
+      return Promise.resolve();
+    }
   }
 
   // WhatsApp: pede só o telemóvel, guarda no CRM e abre a conversa. Não pede nome nem hora.
-  function finishWhatsApp(): boolean {
+  async function finishWhatsApp(): Promise<boolean> {
     if (!waOk) { setTried(true); setShake((s) => s + 1); return false; }
-    sendLead();
     setSent("wa");
+    // Esperar que o lead seja mesmo guardado ANTES de sair para o WhatsApp: no
+    // navegador do Instagram os pedidos keepalive morrem na navegação e a lead
+    // perdia-se. Limite de 2,5 s para não prender ninguém se a rede falhar.
+    await Promise.race([sendLead(), new Promise((r) => setTimeout(r, 2500))]);
     window.location.href = waHref;
     return true;
   }
