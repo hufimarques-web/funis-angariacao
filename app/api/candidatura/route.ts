@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { type Answers, visibleSteps, validateAll, digits } from "@/lib/form";
+import { type Answers, visibleSteps, validateLead, digits } from "@/lib/form";
 import { crm, crmOn, respostas } from "@/lib/crm";
 
 export async function POST(req: Request) {
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     if (typeof v === "string") lead[k] = v.trim().slice(0, 200);
     else if (Array.isArray(v)) lead[k] = v.filter((x): x is string => typeof x === "string").slice(0, 20);
   }
-  if (!validateAll(lead) || !Number.isSafeInteger(Number(digits(lead.valor)))) {
+  if (!validateLead(lead) || !Number.isSafeInteger(Number(digits(lead.valor)))) {
     return NextResponse.json({ ok: false, error: "invalid" }, { status: 422 });
   }
   lead.tel = digits(lead.tel);

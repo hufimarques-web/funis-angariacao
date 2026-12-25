@@ -59,7 +59,7 @@ export default function Candidatura() {
   const [sent, setSent] = useState<null | "wa" | "form">(null);
   const [loaded, setLoaded] = useState(false);
   const [adjusting, setAdjusting] = useState(false); // passo "líquido": caixa inline para mudar o valor
-  const [contactMode, setContactMode] = useState<null | "form">(null); // último passo: escolha vs formulário
+  const [contactMode, setContactMode] = useState<null | "form" | "wa">(null); // último passo: escolha vs formulário
   const titleRef = useRef<HTMLHeadingElement>(null);
   // Respostas mais recentes, para dois toques seguidos não se apagarem um ao outro.
   const live = useRef<Answers>(a);
@@ -136,6 +136,8 @@ export default function Candidatura() {
     if (step.id === "liquido" && adjusting && valorN < vMin) return false;
     return step.fields.every((f) => fieldOk(f, a));
   };
+  // Caminho do WhatsApp: basta um telemóvel válido.
+  const waOk = /^[29]\d{8}$/.test(digits(a.tel));
   const stepStop = (ans: Answers) => {
     for (const f of step.fields) { const r = stopReason(f, ans); if (r) return r; }
     return null;
@@ -154,15 +156,15 @@ export default function Candidatura() {
     const r = stepStop(a);
     if (r) { setDir("f"); setStop(r); return; }
     // Último passo: só o formulário usa o Enter/Continuar (valida); no ecrã de escolha usam-se os botões.
-    if (last) { if (contactMode === "form") finishForm(); return; }
+    if (last) { if (contactMode === "form") finishForm(); else if (contactMode === "wa") finishWhatsApp(); return; }
     if (!stepOk()) { setTried(true); setShake((s) => s + 1); return; }
     go(i + 1, "f");
   }
 
   function back() {
     if (stop) { setDir("b"); setStop(null); return; }
-    // Do formulário, voltar atrás regressa ao ecrã de escolha (não ao passo anterior).
-    if (last && contactMode === "form") { setContactMode(null); return; }
+    // Do formulário ou do WhatsApp, voltar atrás regressa ao ecrã de escolha (não ao passo anterior).
+    if (last && contactMode) { setContactMode(null); return; }
     if (i === 0) close();
     else go(i - 1, "b");
   }
@@ -229,8 +231,9 @@ export default function Candidatura() {
     try { sessionStorage.removeItem(SAVE); } catch {}
   }
 
-  // WhatsApp: guarda no CRM e abre já a conversa. Não pede nome nem hora.
+  // WhatsApp: pede só o telemóvel, guarda no CRM e abre a conversa. Não pede nome nem hora.
   function finishWhatsApp(): boolean {
+    if (!waOk) { setTried(true); setShake((s) => s + 1); return false; }
     sendLead();
     setSent("wa");
     window.location.href = waHref;
@@ -461,14 +464,22 @@ export default function Candidatura() {
                     {step.fields.map(renderField)}
                   </div>
                 </>
+              ) : contactMode === "wa" ? (
+                <>
+                  <h3 id="wt" ref={titleRef} tabIndex={-1}>O seu telemóvel</h3>
+                  <p className="whint">Deixe o número para não perdermos o contacto. Abrimos o WhatsApp logo a seguir.</p>
+                  <div className="wfields" key={shake} data-shake={shake > 0 && tried ? "" : undefined}>
+                    {step.fields.filter((f) => f.k === "tel").map(renderField)}
+                  </div>
+                </>
               ) : (
                 <>
                   <h3 id="wt" ref={titleRef} tabIndex={-1}>Como prefere avançar?</h3>
                   <p className="whint">Escolha a forma mais cómoda — respondemos no próprio dia.</p>
                   <div className="wpick">
-                    <button type="button" className="wpick-b wa" onClick={() => finishWhatsApp()}>
+                    <button type="button" className="wpick-b wa" onClick={() => setContactMode("wa")}>
                       <span className="wpick-t"><WhatsIcon /> Enviar pelo WhatsApp</span>
-                      <small>Abrimos a conversa com o pedido já escrito. Não precisa de dar o nome.</small>
+                      <small>Deixa só o telemóvel e abrimos a conversa com o pedido já escrito.</small>
                     </button>
                     <button type="button" className="wpick-b" onClick={() => setContactMode("form")}>
                       <span className="wpick-t">Preencher formulário</span>
@@ -523,13 +534,21 @@ export default function Candidatura() {
           )}
         </div>
 
-        {!sent && (stop || !last || contactMode === "form") && (
+        {!sent && (stop || !last || contactMode) && (
           <footer className="wfoot">
             {stop ? (
               <>
                 <button type="button" className="cta" onClick={back}>Mudar a resposta</button>
                 <a className="alt" href={WHATSAPP.href}>Falar por WhatsApp</a>
               </>
+            ) : last && contactMode === "wa" ? (
+              <button
+                type="button"
+                className={`cta wa ${waOk ? "" : "dim"}`}
+                onClick={() => finishWhatsApp()}
+              >
+                <WhatsIcon /> Abrir WhatsApp
+              </button>
             ) : last ? (
               <button
                 type="button"

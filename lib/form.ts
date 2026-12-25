@@ -282,7 +282,22 @@ export const fieldMsg: Record<Field["type"], string> = {
   check: "Precisamos desta confirmação.",
 };
 
-/** Validação completa, usada pela API. */
+/** Validação completa (todos os campos preenchidos). */
 export function validateAll(a: Answers): boolean {
   return visibleSteps(a).every((s) => s.fields.every((f) => fieldOk(f, a) && !stopReason(f, a)));
+}
+
+/**
+ * Validação do servidor: exige as respostas do funil e um telemóvel válido.
+ * O nome e a melhor hora são opcionais, para que as leads do WhatsApp
+ * (que só deixam o telemóvel) entrem na mesma no CRM.
+ */
+export function validateLead(a: Answers): boolean {
+  if (!/^[29]\d{8}$/.test(digits(a.tel))) return false;
+  return visibleSteps(a).every((s) =>
+    s.fields.every((f) => {
+      if (f.k === "nome" || f.k === "hora") return true; // opcionais no servidor
+      return fieldOk(f, a) && !stopReason(f, a);
+    }),
+  );
 }
