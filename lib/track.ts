@@ -53,6 +53,8 @@ function sendCrm(event: string, p: Params) {
       total: num(p.total),
       percent: num(p.percent),
       seconds: num(p.segundos),
+      // Respostas já dadas (só para o CRM, para ver as candidaturas inacabadas).
+      dados: Array.isArray(p.dados) ? p.dados.slice(0, 40) : undefined,
       utm: utm(),
     };
     const body = JSON.stringify(payload);
@@ -68,6 +70,13 @@ function sendCrm(event: string, p: Params) {
 export function track(event: string, params: Params = {}) {
   try { getFbq()?.("trackCustom", event, params); } catch {}
   sendCrm(event, params);
+}
+
+// Progresso no quiz: marco do passo para a Meta (sem respostas) e, para o CRM,
+// também as respostas já dadas — para a equipa ver as candidaturas inacabadas.
+export function trackProgress(p: { passo: number; id: string; total: number; funil: string; dados: { pergunta: string; resposta: string }[] }) {
+  try { getFbq()?.("trackCustom", "CandidaturaPasso", { passo: p.passo, id: p.id, total: p.total, funil: p.funil }); } catch {}
+  sendCrm("CandidaturaPasso", p);
 }
 
 // Evento padrão do Meta (Lead, Schedule, …) + CRM.

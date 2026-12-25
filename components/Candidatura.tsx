@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { COMISSAO, WHATSAPP, eur } from "@/lib/content";
 import {
   type Answers, type Field, VALOR_BARRA, AREA_FAIXAS, AREA_NAO_SEI,
-  digits, fieldMsg, fieldOk, stopReason, visibleSteps, valorMin,
+  digits, fieldMsg, fieldOk, stopReason, visibleSteps, valorMin, respostasList,
 } from "@/lib/form";
 import { useFunnel } from "./FunnelProvider";
-import { track, trackStd } from "@/lib/track";
+import { track, trackStd, trackProgress } from "@/lib/track";
 import { faixaPreco } from "@/lib/precos";
 import { Arrow } from "./ui";
 
@@ -91,8 +91,29 @@ export default function Candidatura() {
     if (!loaded || !unlocked || !step) return;
     if (passosFired.current.has(step.id)) return;
     passosFired.current.add(step.id);
-    track("CandidaturaPasso", { passo: i + 1, id: step.id, total: steps.length, funil: base.replace(/^\//, "") });
+    trackProgress({ passo: i + 1, id: step.id, total: steps.length, funil: base.replace(/^\//, ""), dados: respostasList(live.current) });
   }, [i, step, loaded, unlocked, steps.length, base]);
+
+  // Ao sair da página sem terminar, guarda as respostas já dadas (candidatura
+  // inacabada), para a equipa perceber onde desistem. Não envia se já submeteu.
+  const flushRef = useRef<{ i: number; id: string; sent: boolean; unlocked: boolean }>({ i, id: step?.id ?? "", sent: false, unlocked });
+  flushRef.current = { i, id: step?.id ?? "", sent: !!sent, unlocked };
+  useEffect(() => {
+    const flush = () => {
+      const s = flushRef.current;
+      if (s.sent || !s.unlocked) return;
+      const dados = respostasList(live.current);
+      if (!dados.length) return;
+      trackProgress({ passo: s.i + 1, id: s.id, total: steps.length, funil: base.replace(/^\//, ""), dados });
+    };
+    const onVis = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [steps.length, base]);
 
   // Retoma onde ficou, se fechar e voltar a abrir.
   useEffect(() => {

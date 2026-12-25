@@ -301,3 +301,25 @@ export function validateLead(a: Answers): boolean {
     }),
   );
 }
+
+// Valor de uma resposta em texto legível (puro, seguro no cliente e no servidor).
+function shownValue(f: Field, v: Answers[string]): string {
+  if (Array.isArray(v)) return v.join(", ");
+  if (v == null || v === "") return "";
+  if (f.type === "check") return v === "sim" ? "Sim" : "Não";
+  if (f.type === "money") { const n = Number(digits(v)); return n ? `${n.toLocaleString("pt-PT").replace(/\./g, " ")} €` : ""; }
+  if (f.type === "tel") { const d = digits(v); return d ? `+351 ${d}` : ""; }
+  return String(v);
+}
+
+/**
+ * Lista de pergunta → resposta já respondidas, pela ordem do formulário.
+ * Usada para registar as respostas inacabadas de quem não termina a candidatura.
+ */
+export function respostasList(a: Answers): { pergunta: string; resposta: string }[] {
+  return visibleSteps(a).flatMap((s) =>
+    s.fields
+      .map((f) => ({ pergunta: ("label" in f && f.label) || s.title, resposta: shownValue(f, a[f.k]) }))
+      .filter((r) => r.resposta),
+  );
+}

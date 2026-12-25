@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   let b: Record<string, unknown>;
   try {
     const text = await req.text();
-    if (text.length > 4000) return ok();
+    if (text.length > 8000) return ok();
     b = JSON.parse(text);
   } catch {
     return ok();
@@ -34,6 +34,17 @@ export async function POST(req: Request) {
     const v = src[k];
     if (typeof v === "string" && v.trim()) utm[k] = v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 180);
   }
+  // Respostas já dadas (candidaturas inacabadas): lista de pergunta/resposta.
+  const dados = Array.isArray(b.dados)
+    ? b.dados
+        .filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
+        .slice(0, 40)
+        .map((r) => ({
+          pergunta: typeof r.pergunta === "string" ? r.pergunta.replace(/[\u0000-\u001f]/g, " ").slice(0, 200) : "",
+          resposta: typeof r.resposta === "string" ? r.resposta.replace(/[\u0000-\u001f]/g, " ").slice(0, 400) : "",
+        }))
+        .filter((r) => r.pergunta && r.resposta)
+    : [];
   const payload = {
     action: "evento",
     event,
@@ -44,6 +55,7 @@ export async function POST(req: Request) {
     total: whole(b.total, 60),
     percent: whole(b.percent, 100),
     seconds: whole(b.seconds, 100000),
+    dados,
     utm,
   };
   try {
