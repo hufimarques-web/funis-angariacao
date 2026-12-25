@@ -132,6 +132,17 @@ export const STEPS: Step[] = [
     ],
   },
 
+  // ---- Contacto cedo: ficamos logo com o nome e o telemóvel ----
+  {
+    id: "contacto",
+    title: "Como falamos consigo?",
+    hint: "Deixe o nome e o telemóvel. É com estes dados que a nossa equipa lhe responde — no próprio dia.",
+    fields: [
+      { k: "nome", type: "text", label: "Nome completo", auto: "name", min: 5 },
+      { k: "tel", type: "tel", label: "Telemóvel" },
+    ],
+  },
+
   // ---- Casa: licença de habitação ----
   {
     id: "licenca",
@@ -228,15 +239,11 @@ export const STEPS: Step[] = [
       ],
     }],
   },
+  // ---- Passo final: enviar a candidatura (já temos o contacto) ----
   {
-    id: "contacto",
-    title: "Falta só o seu nome",
-    hint: "A seguir abrimos o WhatsApp com o seu pedido já escrito — é só enviar. Respondemos no próprio dia.",
-    fields: [
-      { k: "nome", type: "text", label: "Nome completo", auto: "name", min: 5 },
-      { k: "tel", type: "tel", label: "Telemóvel" },
-      { k: "hora", type: "one", cols: 3, label: "Melhor hora para falar", opts: [{ v: "Manhã" }, { v: "Tarde" }, { v: "Fim do dia" }] },
-    ],
+    id: "enviar",
+    title: "Tudo pronto",
+    fields: [],
   },
 ];
 
