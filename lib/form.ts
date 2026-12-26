@@ -143,21 +143,6 @@ export const STEPS: Step[] = [
     ],
   },
 
-  // ---- Casa: licença de habitação ----
-  {
-    id: "licenca",
-    title: "A casa tem licença de habitação?",
-    hint: "Se não souber, verificamos consigo na câmara.",
-    when: (a) => !isTerreno(a),
-    fields: [{
-      k: "licenca", type: "one", opts: [
-        { v: "Sim" },
-        { v: "Não sei" },
-        { v: "Não tem", stop: "Só aceitamos casas com licença de habitação. Quando a situação estiver resolvida, fale connosco." },
-      ],
-    }],
-  },
-
   // ---- Casa: estado ----
   {
     id: "estado",
@@ -169,27 +154,9 @@ export const STEPS: Step[] = [
         { v: "Precisa de pequenas obras" },
         { v: "Precisa de obras profundas" },
       ] },
-      { k: "ocupacao", type: "one", label: "Quem vive lá", opts: [
-        { v: "Eu ou a minha família" },
-        { v: "Está arrendada" },
-        { v: "Está vazia" },
-      ] },
     ],
   },
 
-  {
-    id: "credito",
-    title: "Tem algum crédito ou ónus?",
-    hint: "Não impede a venda. É tratado na escritura.",
-    fields: [{
-      k: "credito", type: "one", opts: [
-        { v: "Não, está livre" },
-        { v: "Tem crédito ou hipoteca" },
-        { v: "Tem penhora ou outro ónus" },
-        { v: "Não sei" },
-      ],
-    }],
-  },
   {
     id: "motivo",
     title: "Porque quer vender?",
