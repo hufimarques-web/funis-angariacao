@@ -185,18 +185,40 @@ const AREA_TIPICA: Record<string, number> = {
   "T5 ou mais": 210,
 };
 
+// Área MÍNIMA plausível por tipologia. Serve para não aceitar combinações impossíveis
+// (ex.: um T4 que uma pessoa marca na faixa "60 a 90 m²") — a tipologia é um sinal mais
+// forte da dimensão do que uma faixa que pode ter sido mal escolhida. Quando a área dada
+// fica abaixo deste mínimo, usamos o mínimo (senão a conta €/m² × área dava valores absurdos
+// para baixo). Não mexe em áreas realistas nem em casas grandes (esse lado respeita-se).
+const AREA_MINIMA: Record<string, number> = {
+  T0: 28,
+  T1: 42,
+  T2: 58,
+  T3: 88,
+  T4: 130,
+  "T5 ou mais": 165,
+};
+
 // Converte a resposta da área num nº de m² para a conta.
 // `exato` diz se a pessoa deu os m² (vs. uma faixa ou estimativa por tipologia).
 export function areaM2(a: Answers): { m2: number; exato: boolean } | null {
+  const tip = typeof a.tipologia === "string" ? a.tipologia : "";
+  const minima = AREA_MINIMA[tip];
+  // Garante que a área nunca fica abaixo do mínimo plausível para a tipologia.
+  // Quando o mínimo tem de entrar, a área deixa de ser "exata" (é um ajuste), para
+  // a faixa alargar e não dar uma falsa precisão.
+  const coerente = (r: { m2: number; exato: boolean }) =>
+    minima && r.m2 < minima ? { m2: minima, exato: false } : r;
+
   const s = String(a.area ?? "").trim();
-  if (s && s !== AREA_NAO_SEI && AREA_FAIXA_M2[s]) return { m2: AREA_FAIXA_M2[s], exato: false };
+  if (s && s !== AREA_NAO_SEI && AREA_FAIXA_M2[s]) return coerente({ m2: AREA_FAIXA_M2[s], exato: false });
   if (s && s !== AREA_NAO_SEI) {
     const n = Number(digits(s));
-    if (Number.isFinite(n) && n >= 15 && n <= 2000) return { m2: n, exato: true };
+    if (Number.isFinite(n) && n >= 15 && n <= 2000) return coerente({ m2: n, exato: true });
   }
   // Não sabe os m² (ou valor irrealista): estima pela tipologia da casa.
-  const tip = AREA_TIPICA[typeof a.tipologia === "string" ? a.tipologia : ""];
-  return tip ? { m2: tip, exato: false } : null;
+  const t = AREA_TIPICA[tip];
+  return t ? { m2: t, exato: false } : null;
 }
 
 // Tira acentos e normaliza, para comparar o que a pessoa escreveu.
