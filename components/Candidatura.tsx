@@ -376,7 +376,7 @@ export default function Candidatura() {
           )}
           <div className="money">
             <input
-              id="valor" aria-label="Valor que quer receber" inputMode="numeric" placeholder="200 000"
+              id="valor" aria-label="Valor que quer receber" inputMode="numeric" autoComplete="off" placeholder="200 000"
               value={shown} autoFocus
               onChange={(e) => set(f.k, digits(e.target.value).slice(0, 9))}
             />
@@ -412,10 +412,13 @@ export default function Candidatura() {
 
     // texto, telefone, e-mail
     const id = `w-${f.k}`;
+    // autoComplete="off" (e sem type="tel"/"email") para o browser do Instagram não
+    // achar que é um formulário de contactos e oferecer "Save info with Meta".
+    // O teclado certo mantém-se pelo inputMode.
     const props =
-      f.type === "tel" ? { type: "tel", inputMode: "tel" as const, autoComplete: "tel-national", placeholder: "912 345 678" }
-      : f.type === "email" ? { type: "email", inputMode: "email" as const, autoComplete: "email", placeholder: "nome@exemplo.pt" }
-      : { type: "text", inputMode: f.k === "area" ? ("numeric" as const) : undefined, autoComplete: f.auto, placeholder: f.placeholder };
+      f.type === "tel" ? { type: "text", inputMode: "tel" as const, autoComplete: "off", placeholder: "912 345 678" }
+      : f.type === "email" ? { type: "text", inputMode: "email" as const, autoComplete: "off", placeholder: "nome@exemplo.pt" }
+      : { type: "text", inputMode: f.k === "area" ? ("numeric" as const) : undefined, autoComplete: "off", placeholder: f.placeholder };
     return (
       <div className={`wf ${bad(f) ? "bad" : ""}`} key={f.k}>
         <label className="wlab" htmlFor={id}>{f.label}</label>
@@ -434,7 +437,7 @@ export default function Candidatura() {
   return (
     <div className="sheet" onClick={(e) => e.target === e.currentTarget && close()}>
       <form
-        className="wiz" role="dialog" aria-modal="true" aria-labelledby="wt" noValidate
+        className="wiz" role="dialog" aria-modal="true" aria-labelledby="wt" noValidate autoComplete="off"
         onSubmit={(e) => { e.preventDefault(); if (!sent) next(); }}
       >
         <header className="wtop">
