@@ -12,21 +12,21 @@
 import { type Answers, digits, isTerreno, AREA_NAO_SEI } from "./form";
 
 export const PRECO_FONTE = "índices de preços à venda do Idealista";
-export const PRECO_PERIODO = "2026";
+export const PRECO_PERIODO = "nov 2026";
 
-// €/m² à venda, por concelho (indicativo, Idealista ≈2026).
+// €/m² à venda, por concelho (índice de preços de venda do Idealista, nov 2026).
 export const PRECO_M2: Record<string, number> = {
   Aveiro: 2900,
   Ílhavo: 2500,
   Ovar: 2230,
   Vagos: 2050,
-  Murtosa: 1650,
-  Águeda: 1550,
+  Murtosa: 1890, // nov 2026 (+22,8 %/ano)
+  Águeda: 1700, // nov 2026 (+33,5 %/ano)
   Estarreja: 1530,
-  "Oliveira do Bairro": 1420,
+  "Oliveira do Bairro": 1570, // nov 2026 (+22,8 %/ano)
   "Albergaria-a-Velha": 1400,
-  Anadia: 1200,
-  "Sever do Vouga": 1100,
+  Anadia: 1250, // nov 2026
+  "Sever do Vouga": 1180, // nov 2026
 };
 
 // Ajuste pelo estado da casa (o €/m² base assume pronta a habitar).
