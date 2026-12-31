@@ -1,8 +1,44 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { type Answers, visibleSteps, validateLead, digits } from "@/lib/form";
 import { crm, crmOn, respostas } from "@/lib/crm";
 import { saveLead, markCrm } from "@/lib/leads-store";
 import { notifyLead } from "@/lib/notify";
+
+export const runtime = "nodejs";
+// Dá folga ao trabalho em segundo plano (CRM + aviso) depois da resposta rápida.
+export const maxDuration = 30;
+
+// Envia a candidatura ao CRM principal, com repetições (arranque a frio do Neon).
+// O CRM deduplica, por isso repetir é seguro. Devolve se criou/encontrou a ficha.
+async function enviarCrm(payload: string): Promise<{ crmOk: boolean; ref: string; erro: string }> {
+  if (!crmOn()) return { crmOk: false, ref: "", erro: "crm" };
+  let erro = "crm";
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    try {
+      const r = await crm("", { method: "POST", body: payload });
+      const j = await r.json().catch(() => ({} as Record<string, unknown>));
+      if (r.ok && j.accepted === true && typeof j.ref === "string" && j.ref) {
+        return { crmOk: true, ref: j.ref, erro: "" };
+      }
+      if (r.status >= 400 && r.status < 500) { erro = "invalid"; break; }
+    } catch { /* rede/timeout: volta a tentar */ }
+    await new Promise((res) => setTimeout(res, 400 * (tentativa + 1)));
+  }
+  return { crmOk: false, ref: "", erro };
+}
+
+function montarAviso(lead: Answers): string {
+  const zonaTxt = [lead.freguesia, lead.concelho].filter(Boolean).join(", ");
+  const valorTxt = Number(digits(lead.valor)) ? `${Number(digits(lead.valor)).toLocaleString("pt-PT")} €` : "—";
+  return [
+    "🏠 Nova candidatura",
+    `👤 ${lead.nome || "—"}`,
+    `📞 +351 ${lead.tel}`,
+    `🏷️ ${[lead.tipo, lead.tipologia].filter(Boolean).join(" ")}`,
+    zonaTxt ? `📍 ${zonaTxt}` : "",
+    `💶 ${valorTxt}`,
+  ].filter(Boolean).join("\n");
+}
 
 export async function POST(req: Request) {
   let b: unknown;
@@ -38,10 +74,11 @@ export async function POST(req: Request) {
   }
 
   const qa = respostas(lead);
+  const payload = JSON.stringify({ action: "candidatura", lead, respostas: qa, contexto });
 
-  // ARMAZÉM PRÓPRIO primeiro: grava o lead no nosso store (Vercel KV) ANTES de falar com
-  // o CRM. Se o CRM estiver em baixo, a rede falhar ou a função for cortada, o lead fica
-  // cá à mesma e aparece em /angariar/crm. É a dupla verificação pedida — zero perdas.
+  // ARMAZÉM PRÓPRIO primeiro: grava o lead no nosso store (Vercel KV) ANTES de tudo.
+  // É a captura garantida — se o CRM estiver em baixo ou a rede falhar, o lead fica cá
+  // e aparece em /angariar/crm. Zero perdas.
   let kv: { id: string; novo: boolean } | null = null;
   try {
     kv = await saveLead({
@@ -58,48 +95,31 @@ export async function POST(req: Request) {
     });
   } catch { /* o armazém nunca pode fazer cair o envio */ }
 
-  // Agora o CRM principal. Tenta várias vezes: o CRM (serverless/Neon) pode arrancar a
-  // frio e falhar à primeira. O CRM deduplica, por isso repetir é seguro.
-  let crmOk = false;
-  let ref = "";
-  let erro = "crm";
-  if (crmOn()) {
-    const payload = JSON.stringify({ action: "candidatura", lead, respostas: qa, contexto });
-    for (let tentativa = 0; tentativa < 3; tentativa++) {
-      try {
-        const r = await crm("", { method: "POST", body: payload });
-        const j = await r.json().catch(() => ({} as Record<string, unknown>));
-        if (r.ok && j.accepted === true && typeof j.ref === "string" && j.ref) {
-          crmOk = true; ref = j.ref; break;
-        }
-        // Erro 4xx (lead inválido) não melhora com repetição.
-        if (r.status >= 400 && r.status < 500) { erro = "invalid"; break; }
-      } catch { /* rede/timeout: volta a tentar */ }
-      await new Promise((res) => setTimeout(res, 400 * (tentativa + 1)));
-    }
+  // Se o lead está seguro no armazém, confirma JÁ ao visitante (resposta rápida) e trata
+  // do CRM principal e do aviso em SEGUNDO PLANO. Assim o "Candidatura enviada!" só aparece
+  // depois de o lead estar MESMO guardado — nunca um falso sucesso.
+  if (kv) {
+    const guardado = kv;
+    after(async () => {
+      // Aviso imediato no telemóvel (o lead já está seguro).
+      if (guardado.novo) { try { await notifyLead(montarAviso(lead)); } catch {} }
+      // Cria a ficha no CRM principal (com repetições) e anota o resultado no armazém.
+      const { crmOk, ref } = await enviarCrm(payload);
+      try { await markCrm(guardado.id, crmOk, ref || null); } catch {}
+      // Se não chegou ao CRM, avisa para se ir buscar ao /angariar/crm (não se perde).
+      if (guardado.novo && !crmOk) {
+        try { await notifyLead(`⚠️ O lead de ${lead.nome || "—"} (+351 ${lead.tel}) está guardado mas NÃO chegou ao CRM principal. Vê em /angariar/crm.`); } catch {}
+      }
+    });
+    return NextResponse.json({ ok: true, ref: guardado.id, stored: "kv" });
   }
 
-  // Anota no armazém se o lead também chegou ao CRM principal (para comparar os dois).
-  if (kv) { try { await markCrm(kv.id, crmOk, ref || null); } catch {} }
-
-  // Aviso no telemóvel (tipo Shopify), só uma vez por lead — a 2.ª via do envio duplo
-  // não é "nova", por isso não repete. Best-effort: nunca faz cair o envio.
-  if (kv?.novo) {
-    const zonaTxt = [lead.freguesia, lead.concelho].filter(Boolean).join(", ");
-    const valorTxt = Number(digits(lead.valor)) ? `${Number(digits(lead.valor)).toLocaleString("pt-PT")} €` : "—";
-    const linhas = [
-      `🏠 Nova candidatura${crmOk ? "" : " ⚠️ (só no armazém — ver no /angariar/crm)"}`,
-      `👤 ${lead.nome || "—"}`,
-      `📞 +351 ${lead.tel}`,
-      `🏷️ ${[lead.tipo, lead.tipologia].filter(Boolean).join(" ")}`,
-      zonaTxt ? `📍 ${zonaTxt}` : "",
-      `💶 ${valorTxt}`,
-    ].filter(Boolean);
-    try { await notifyLead(linhas.join("\n")); } catch {}
+  // Sem armazém (KV não configurado): tem de confirmar pelo CRM antes de responder,
+  // para nunca mostrar "enviada" sem o lead estar guardado em lado nenhum.
+  const { crmOk, ref, erro } = await enviarCrm(payload);
+  if (crmOk) {
+    try { await notifyLead(montarAviso(lead)); } catch {}
+    return NextResponse.json({ ok: true, ref });
   }
-
-  // Sucesso se o lead ficou guardado em QUALQUER sítio seguro (CRM ou armazém próprio).
-  if (crmOk) return NextResponse.json({ ok: true, ref });
-  if (kv) return NextResponse.json({ ok: true, ref: kv.id, stored: "kv" });
   return NextResponse.json({ ok: false, error: erro }, { status: 502 });
 }

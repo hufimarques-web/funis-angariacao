@@ -49,6 +49,8 @@ export default function Candidatura() {
   const [stop, setStop] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
   const [sent, setSent] = useState<null | "wa" | "form">(null);
+  const [sending, setSending] = useState(false);
+  const [sendErr, setSendErr] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [adjusting, setAdjusting] = useState(false); // passo "líquido": caixa inline para mudar o valor
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -219,45 +221,48 @@ export default function Candidatura() {
     timer.current = window.setTimeout(() => { if (!last) go(i + 1, "f"); }, 340);
   }
 
-  const savedRef = useRef(false);
-  // Guarda a candidatura no CRM. Devolve a promessa do pedido, para quem precise
-  // de esperar que termine antes de sair da página (ex.: abrir o WhatsApp).
-  function sendLead(): Promise<void> {
-    if (savedRef.current) return Promise.resolve();
-    savedRef.current = true;
+  const pixelRef = useRef(false);
+  // Envia a candidatura. Devolve TRUE só quando o servidor confirma que guardou o lead
+  // (ok:true) — é isso que deixa mostrar o ecrã de sucesso. Nunca mostramos "enviada"
+  // sem confirmação. O sendBeacon é um backup que sobrevive à navegação; o servidor
+  // deduplica, por isso enviar pelas duas vias nunca cria leads a dobrar.
+  async function sendLead(): Promise<boolean> {
     const body = { ...a, funil: base.replace(/^\//, ""), tel: digits(a.tel), valor: digits(a.valor) };
-    // Meta Pixel: lead com o valor pedido (para otimizar por leads de maior valor).
-    trackStd("Lead", { value: Number(digits(a.valor)) || 0, currency: "EUR", content_name: body.funil });
-    try { sessionStorage.removeItem(SAVE); } catch {}
+    if (!pixelRef.current) {
+      pixelRef.current = true;
+      // Meta Pixel: lead com o valor pedido (uma só vez, mesmo que haja repetição).
+      trackStd("Lead", { value: Number(digits(a.valor)) || 0, currency: "EUR", content_name: body.funil });
+      try { sessionStorage.removeItem(SAVE); } catch {}
+    }
     const payload = JSON.stringify({ ...body, ...campaign, videoDesbloqueado: unlocked, sessionId: sid() });
-    // Belt-and-suspenders para não perder nenhum lead — envia pelas duas vias:
-    // 1) sendBeacon: sobrevive à navegação e ao browser do Instagram (ex.: ao abrir o
-    //    WhatsApp e a pessoa fechar). É o que garante a entrega.
-    // 2) fetch keepalive: confirmação adicional quando a página fica aberta (ex.: "Enviar").
-    // O servidor deduplica (mesmo contacto + imóvel + valor em 24 h), por isso enviar
-    // pelas duas vias nunca cria leads a dobrar.
     try {
       if (typeof navigator !== "undefined" && navigator.sendBeacon) {
         navigator.sendBeacon("/api/candidatura", new Blob([payload], { type: "application/json" }));
       }
     } catch {}
     try {
-      return fetch("/api/candidatura", {
+      const r = await fetch("/api/candidatura", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: payload,
         keepalive: true,
-      }).then(() => {}).catch(() => {});
+      });
+      return r.ok;
     } catch {
-      return Promise.resolve();
+      return false;
     }
   }
 
-  // Enviar: já temos nome + telemóvel e todas as respostas. Guarda no CRM e mostra a confirmação.
-  function finishForm(): boolean {
-    sendLead();
-    setSent("form");
-    return true;
+  // Enviar: espera a confirmação do servidor ANTES de mostrar "enviada". Se falhar,
+  // tenta de novo e, se mesmo assim falhar, mostra erro + WhatsApp (nunca perde o lead).
+  async function finishForm(): Promise<void> {
+    if (sending) return;
+    setSending(true); setSendErr(false);
+    let ok = await sendLead();
+    if (!ok) { await new Promise((r) => setTimeout(r, 900)); ok = await sendLead(); }
+    setSending(false);
+    if (ok) setSent("form");
+    else setSendErr(true);
   }
 
   const bad = (f: Field) => tried && !fieldOk(f, a);
@@ -536,10 +541,18 @@ export default function Candidatura() {
               </>
             ) : last ? (
               // Só o "Enviar candidatura" antes de submeter: todos passam pelo caminho
-              // fiável. O WhatsApp é oferecido depois, no ecrã de confirmação.
-              <button type="button" className="cta" onClick={() => finishForm()}>
-                Enviar candidatura grátis <Arrow />
-              </button>
+              // fiável. O WhatsApp é oferecido depois (confirmação) OU se o envio falhar.
+              <>
+                <button type="button" className="cta" onClick={() => finishForm()} disabled={sending} aria-busy={sending}>
+                  {sending ? "A enviar…" : <>Enviar candidatura grátis <Arrow /></>}
+                </button>
+                {sendErr && (
+                  <>
+                    <p className="werr" role="alert">Não conseguimos confirmar o envio. Tente outra vez ou fale já connosco — não perdemos o seu pedido.</p>
+                    <a className="alt" href={waHref}>Falar por WhatsApp</a>
+                  </>
+                )}
+              </>
             ) : (
               <button type="submit" className={`cta ${stepOk() ? "" : "dim"}`}>
                 Continuar <Arrow />
