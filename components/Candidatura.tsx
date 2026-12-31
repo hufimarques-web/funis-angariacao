@@ -36,14 +36,6 @@ function waText(a: Answers): string {
   return L.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function WhatsIcon() {
-  return (
-    <svg className="arr" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M17.5 14.4c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.96-.95 1.16-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.14-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51l-.57-.01c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.77-.72 2.02-1.42.25-.7.25-1.29.17-1.42-.07-.13-.27-.2-.57-.35M12.05 21.5h-.01a9.4 9.4 0 01-4.8-1.32l-.34-.2-3.57.93.96-3.48-.22-.36a9.38 9.38 0 01-1.44-5c0-5.18 4.22-9.4 9.42-9.4a9.4 9.4 0 019.4 9.41c0 5.19-4.22 9.41-9.4 9.41m8-17.4A11.33 11.33 0 0012.05.75C5.8.75.72 5.83.72 12.08c0 2 .52 3.95 1.52 5.67L.63 23.25l5.65-1.48a11.3 11.3 0 005.76 1.57h.01c6.25 0 11.33-5.08 11.33-11.33 0-3.03-1.18-5.87-3.32-8.02" />
-    </svg>
-  );
-}
-
 // Passo 3 · Candidatura, uma pergunta de cada vez (abre por cima da oferta).
 export default function Candidatura() {
   const router = useRouter();
@@ -156,8 +148,6 @@ export default function Candidatura() {
     if (step.id === "liquido" && adjusting && valorN < vMin) return false;
     return step.fields.every((f) => fieldOk(f, a));
   };
-  // Caminho do WhatsApp: basta um telemóvel válido (já recolhido no passo do contacto).
-  const waOk = /^[29]\d{8}$/.test(digits(a.tel));
   const primeiroNome = String(a.nome || "").trim().split(/\s+/)[0] || "";
   const stepStop = (ans: Answers) => {
     for (const f of step.fields) { const r = stopReason(f, ans); if (r) return r; }
@@ -261,18 +251,6 @@ export default function Candidatura() {
     } catch {
       return Promise.resolve();
     }
-  }
-
-  // WhatsApp: já temos nome e telemóvel do passo do contacto. Guarda no CRM e abre a conversa.
-  async function finishWhatsApp(): Promise<boolean> {
-    if (!waOk) { setTried(true); setShake((s) => s + 1); return false; }
-    setSent("wa");
-    // Esperar que o lead seja mesmo guardado ANTES de sair para o WhatsApp: no
-    // navegador do Instagram os pedidos keepalive morrem na navegação e a lead
-    // perdia-se. Limite de 2,5 s para não prender ninguém se a rede falhar.
-    await Promise.race([sendLead(), new Promise((r) => setTimeout(r, 2500))]);
-    window.location.href = waHref;
-    return true;
   }
 
   // Enviar: já temos nome + telemóvel e todas as respostas. Guarda no CRM e mostra a confirmação.
@@ -493,7 +471,7 @@ export default function Candidatura() {
           ) : step.id === "enviar" ? (
             <div className={`wstep ${dir}`} key="enviar">
               <h3 id="wt" ref={titleRef} tabIndex={-1}>{primeiroNome ? `Tudo pronto, ${primeiroNome}.` : "Tudo pronto."}</h3>
-              <p className="whint">Confirme o envio e a nossa equipa entra em contacto consigo no próprio dia. Prefere já? Fale por WhatsApp aqui em baixo.</p>
+              <p className="whint">A candidatura é <b>gratuita e sem compromisso</b>. Confirme o envio e a nossa equipa entra em contacto consigo no próprio dia.</p>
               {valorN > 0 && (
                 <div className="cmp">
                   <div className="cmprow hl">
@@ -557,14 +535,11 @@ export default function Candidatura() {
                 <a className="alt" href={WHATSAPP.href}>Falar por WhatsApp</a>
               </>
             ) : last ? (
-              <>
-                <button type="button" className="cta" onClick={() => finishForm()}>
-                  Enviar candidatura <Arrow />
-                </button>
-                <button type="button" className="alt waline" onClick={() => finishWhatsApp()}>
-                  <WhatsIcon /> Prefere falar já? WhatsApp
-                </button>
-              </>
+              // Só o "Enviar candidatura" antes de submeter: todos passam pelo caminho
+              // fiável. O WhatsApp é oferecido depois, no ecrã de confirmação.
+              <button type="button" className="cta" onClick={() => finishForm()}>
+                Enviar candidatura grátis <Arrow />
+              </button>
             ) : (
               <button type="submit" className={`cta ${stepOk() ? "" : "dim"}`}>
                 Continuar <Arrow />
