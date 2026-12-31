@@ -36,12 +36,22 @@ export async function POST(req: Request) {
   }
 
   if (!crmOn()) return NextResponse.json({ ok: false, error: "crm" }, { status: 503 });
-  try {
-    const r = await crm("", { method: "POST", body: JSON.stringify({ action: "candidatura", lead, respostas: respostas(lead), contexto }) });
-    const j = await r.json();
-    if (!r.ok || j.accepted !== true || typeof j.ref !== "string" || !j.ref) throw new Error();
-    return NextResponse.json({ ok: true, ref: j.ref });
-  } catch {
-    return NextResponse.json({ ok: false, error: "crm" }, { status: 502 });
+  const payload = JSON.stringify({ action: "candidatura", lead, respostas: respostas(lead), contexto });
+  // Tenta várias vezes: o CRM (serverless/Neon) pode arrancar a frio e falhar à primeira.
+  // Sem isto, um lead válido perdia-se por um timeout transitório. O CRM deduplica, por
+  // isso repetir é seguro.
+  let erro = "crm";
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    try {
+      const r = await crm("", { method: "POST", body: payload });
+      const j = await r.json().catch(() => ({} as Record<string, unknown>));
+      if (r.ok && j.accepted === true && typeof j.ref === "string" && j.ref) {
+        return NextResponse.json({ ok: true, ref: j.ref });
+      }
+      // Erro 4xx (lead inválido) não melhora com repetição.
+      if (r.status >= 400 && r.status < 500) { erro = "invalid"; break; }
+    } catch { /* rede/timeout: volta a tentar */ }
+    await new Promise((res) => setTimeout(res, 400 * (tentativa + 1)));
   }
+  return NextResponse.json({ ok: false, error: erro }, { status: 502 });
 }

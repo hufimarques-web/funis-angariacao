@@ -240,14 +240,15 @@ export default function Candidatura() {
     trackStd("Lead", { value: Number(digits(a.valor)) || 0, currency: "EUR", content_name: body.funil });
     try { sessionStorage.removeItem(SAVE); } catch {}
     const payload = JSON.stringify({ ...body, ...campaign, videoDesbloqueado: unlocked, sessionId: sid() });
-    // Gravar o lead com sendBeacon: sobrevive à navegação e ao browser do Instagram
-    // (de onde vêm os anúncios). O fetch keepalive morria aí e perdiam-se leads reais
-    // — a telemetria, que já usa sendBeacon, chegava sempre. Fetch fica só de reserva
-    // para o caso raro de o sendBeacon não existir ou recusar o envio.
+    // Belt-and-suspenders para não perder nenhum lead — envia pelas duas vias:
+    // 1) sendBeacon: sobrevive à navegação e ao browser do Instagram (ex.: ao abrir o
+    //    WhatsApp e a pessoa fechar). É o que garante a entrega.
+    // 2) fetch keepalive: confirmação adicional quando a página fica aberta (ex.: "Enviar").
+    // O servidor deduplica (mesmo contacto + imóvel + valor em 24 h), por isso enviar
+    // pelas duas vias nunca cria leads a dobrar.
     try {
       if (typeof navigator !== "undefined" && navigator.sendBeacon) {
-        const ok = navigator.sendBeacon("/api/candidatura", new Blob([payload], { type: "application/json" }));
-        if (ok) return Promise.resolve();
+        navigator.sendBeacon("/api/candidatura", new Blob([payload], { type: "application/json" }));
       }
     } catch {}
     try {
