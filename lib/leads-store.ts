@@ -7,6 +7,7 @@
 //   KV_REST_API_URL  / KV_REST_API_TOKEN            (nomes da integração Vercel KV)
 //   UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN  (nomes da integração Upstash)
 // Suportamos os dois. Sem elas, o armazém fica desligado (o funil continua a funcionar).
+import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
 
 const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -18,6 +19,7 @@ const redis = kvOn() ? new Redis({ url: url!, token: token! }) : null;
 
 const LIST = "qamar:leads"; // lista de ids, mais recentes primeiro
 const KEY = (id: string) => `qamar:lead:${id}`;
+const DEDUP = (sig: string) => `qamar:dedup:${createHash("sha1").update(sig).digest("hex")}`;
 const MAX = 10000; // guarda os últimos 10 000 leads
 
 export type LeadRecord = {
@@ -41,6 +43,17 @@ export async function saveLead(
 ): Promise<string | null> {
   if (!redis) return null;
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  // Deduplicação: o lead é enviado por duas vias (beacon + fetch) e pode ser repetido.
+  // Só gravamos uma vez por assinatura (sessão + contacto + imóvel + valor) na última
+  // hora; a 2.ª via recebe o id já existente, para o markCrm atualizar o registo certo.
+  // SET NX é atómico, por isso mesmo chegando as duas ao mesmo tempo, só uma grava.
+  const sessionId = String((rec.contexto as Record<string, unknown> | undefined)?.sessionId || "");
+  const sig = `${sessionId}|${rec.tel}|${rec.valor}|${rec.tipo}|${rec.nome}`;
+  const won = await redis.set(DEDUP(sig), id, { nx: true, ex: 3600 });
+  if (won === null) {
+    const existing = await redis.get<string>(DEDUP(sig));
+    return existing || null;
+  }
   const full: LeadRecord = { ...rec, id, createdAt: new Date().toISOString() };
   const p = redis.multi();
   p.set(KEY(id), full);
