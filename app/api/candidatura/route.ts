@@ -25,6 +25,11 @@ export async function POST(req: Request) {
   lead.tel = digits(lead.tel);
   lead.valor = digits(lead.valor);
   const contexto: Record<string, string | boolean> = { videoDesbloqueado: input.videoDesbloqueado === true };
+  // sessionId do visitante: liga o lead à sessão, para o CRM saber que esta
+  // candidatura já virou ficha (e não a mostrar como "inacabada").
+  if (typeof input.sessionId === "string" && input.sessionId.trim()) {
+    contexto.sessionId = input.sessionId.replace(/[^\w.-]/g, "").slice(0, 80);
+  }
   for (const k of ["utm_source", "utm_campaign", "utm_medium", "utm_content", "utm_term"]) {
     const v = input[k];
     if (typeof v === "string" && v.trim()) contexto[k] = v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 180);

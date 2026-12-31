@@ -9,7 +9,7 @@ function getFbq(): ((...a: unknown[]) => void) | undefined {
 }
 
 // Identificador anónimo da sessão (só para ligar os marcos do mesmo visitante).
-function sid(): string {
+export function sid(): string {
   if (typeof window === "undefined") return "";
   try {
     let v = sessionStorage.getItem("qamar-sid");
