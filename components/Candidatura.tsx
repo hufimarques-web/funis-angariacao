@@ -239,11 +239,22 @@ export default function Candidatura() {
     // Meta Pixel: lead com o valor pedido (para otimizar por leads de maior valor).
     trackStd("Lead", { value: Number(digits(a.valor)) || 0, currency: "EUR", content_name: body.funil });
     try { sessionStorage.removeItem(SAVE); } catch {}
+    const payload = JSON.stringify({ ...body, ...campaign, videoDesbloqueado: unlocked });
+    // Gravar o lead com sendBeacon: sobrevive à navegação e ao browser do Instagram
+    // (de onde vêm os anúncios). O fetch keepalive morria aí e perdiam-se leads reais
+    // — a telemetria, que já usa sendBeacon, chegava sempre. Fetch fica só de reserva
+    // para o caso raro de o sendBeacon não existir ou recusar o envio.
+    try {
+      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+        const ok = navigator.sendBeacon("/api/candidatura", new Blob([payload], { type: "application/json" }));
+        if (ok) return Promise.resolve();
+      }
+    } catch {}
     try {
       return fetch("/api/candidatura", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, ...campaign, videoDesbloqueado: unlocked }),
+        body: payload,
         keepalive: true,
       }).then(() => {}).catch(() => {});
     } catch {
