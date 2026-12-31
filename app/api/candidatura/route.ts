@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { type Answers, visibleSteps, validateLead, digits } from "@/lib/form";
 import { crm, crmOn, respostas } from "@/lib/crm";
+import { saveLead, markCrm } from "@/lib/leads-store";
 
 export async function POST(req: Request) {
   let b: unknown;
@@ -35,23 +36,53 @@ export async function POST(req: Request) {
     if (typeof v === "string" && v.trim()) contexto[k] = v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 180);
   }
 
-  if (!crmOn()) return NextResponse.json({ ok: false, error: "crm" }, { status: 503 });
-  const payload = JSON.stringify({ action: "candidatura", lead, respostas: respostas(lead), contexto });
-  // Tenta várias vezes: o CRM (serverless/Neon) pode arrancar a frio e falhar à primeira.
-  // Sem isto, um lead válido perdia-se por um timeout transitório. O CRM deduplica, por
-  // isso repetir é seguro.
+  const qa = respostas(lead);
+
+  // ARMAZÉM PRÓPRIO primeiro: grava o lead no nosso store (Vercel KV) ANTES de falar com
+  // o CRM. Se o CRM estiver em baixo, a rede falhar ou a função for cortada, o lead fica
+  // cá à mesma e aparece em /angariar/crm. É a dupla verificação pedida — zero perdas.
+  let kvId: string | null = null;
+  try {
+    kvId = await saveLead({
+      nome: String(lead.nome ?? ""),
+      tel: String(lead.tel ?? ""),
+      valor: String(lead.valor ?? ""),
+      tipo: String(lead.tipo ?? ""),
+      lead,
+      respostas: qa,
+      contexto,
+      userAgent: (req.headers.get("user-agent") || "").slice(0, 300),
+      crmOk: null,
+      ref: null,
+    });
+  } catch { /* o armazém nunca pode fazer cair o envio */ }
+
+  // Agora o CRM principal. Tenta várias vezes: o CRM (serverless/Neon) pode arrancar a
+  // frio e falhar à primeira. O CRM deduplica, por isso repetir é seguro.
+  let crmOk = false;
+  let ref = "";
   let erro = "crm";
-  for (let tentativa = 0; tentativa < 3; tentativa++) {
-    try {
-      const r = await crm("", { method: "POST", body: payload });
-      const j = await r.json().catch(() => ({} as Record<string, unknown>));
-      if (r.ok && j.accepted === true && typeof j.ref === "string" && j.ref) {
-        return NextResponse.json({ ok: true, ref: j.ref });
-      }
-      // Erro 4xx (lead inválido) não melhora com repetição.
-      if (r.status >= 400 && r.status < 500) { erro = "invalid"; break; }
-    } catch { /* rede/timeout: volta a tentar */ }
-    await new Promise((res) => setTimeout(res, 400 * (tentativa + 1)));
+  if (crmOn()) {
+    const payload = JSON.stringify({ action: "candidatura", lead, respostas: qa, contexto });
+    for (let tentativa = 0; tentativa < 3; tentativa++) {
+      try {
+        const r = await crm("", { method: "POST", body: payload });
+        const j = await r.json().catch(() => ({} as Record<string, unknown>));
+        if (r.ok && j.accepted === true && typeof j.ref === "string" && j.ref) {
+          crmOk = true; ref = j.ref; break;
+        }
+        // Erro 4xx (lead inválido) não melhora com repetição.
+        if (r.status >= 400 && r.status < 500) { erro = "invalid"; break; }
+      } catch { /* rede/timeout: volta a tentar */ }
+      await new Promise((res) => setTimeout(res, 400 * (tentativa + 1)));
+    }
   }
+
+  // Anota no armazém se o lead também chegou ao CRM principal (para comparar os dois).
+  if (kvId) { try { await markCrm(kvId, crmOk, ref || null); } catch {} }
+
+  // Sucesso se o lead ficou guardado em QUALQUER sítio seguro (CRM ou armazém próprio).
+  if (crmOk) return NextResponse.json({ ok: true, ref });
+  if (kvId) return NextResponse.json({ ok: true, ref: kvId, stored: "kv" });
   return NextResponse.json({ ok: false, error: erro }, { status: 502 });
 }

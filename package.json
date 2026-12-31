@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@upstash/redis": "^1.41.1",
     "next": "latest",
     "react": "latest",
     "react-dom": "latest"

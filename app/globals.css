@@ -233,6 +233,12 @@ input::placeholder { color: #9B8B79; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+/* Browser in-app (Instagram/Facebook/Messenger): desligamos SÓ as animações de
+   entrada (mantemos transições para o feedback de toque). Evita que botões,
+   horas e dias do calendário fiquem presos invisíveis quando a animação não dispara. */
+html.inapp *, html.inapp *::before, html.inapp *::after { animation: none !important; }
+html.inapp .rv { opacity: 1 !important; transform: none !important; }
+
 @media (min-width: 900px) {
   .hero h1 { font-size: 68px; }
   .bento { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -392,6 +398,12 @@ input::placeholder { color: #9B8B79; }
 .wfields[data-shake] { animation: nudge .45s cubic-bezier(.36,.07,.19,.97); }
 .wlab { font-size: 14px; font-weight: 500; color: #E4D8C6; margin-bottom: 10px; display: block; }
 
+/* Toque fiável em browsers in-app (Meta/Instagram) e iOS antigo: tira o atraso de
+   300 ms e o realce de toque, que faziam os botões parecer que "não respondiam". */
+button, a[role="button"], .opt, .cta, .alt, .achip, .chip, .day, .wnav, .ghost, summary {
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+
 /* opções grandes */
 .opts { display: grid; gap: 10px; }
 .opts.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -401,10 +413,11 @@ input::placeholder { color: #9B8B79; }
   text-align: left; cursor: pointer; border-radius: 18px;
   border: 1px solid rgba(249,247,242,.14); background: rgba(249,247,242,.05);
   font-size: 16px; font-weight: 500; line-height: 1.3;
-  animation: optIn .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms + 80ms);
+  /* Sem animação de entrada que esconda o botão: no browser do Meta (iOS antigo)
+     animações com delay às vezes não disparam e o botão ficava invisível/sem toque.
+     Os botões aparecem com o deslizar do passo (.wstep), que é fiável. */
   transition: transform .35s cubic-bezier(.3,1.6,.5,1), background-color .25s, border-color .25s, color .25s, box-shadow .25s;
 }
-@keyframes optIn { from { opacity: 0; transform: translateY(14px); } }
 .opts.c2 .opt, .opts.c3 .opt { min-height: 54px; padding: 12px; gap: 10px; font-size: 15px; }
 .opts.c3 .opt { justify-content: center; }
 .opts.c3 .opt .mark { display: none; }
@@ -613,7 +626,8 @@ input::placeholder { color: #9B8B79; }
 .hs {
   position: relative; overflow: hidden; display: grid; gap: 2px; padding: 12px 6px; border-radius: 16px; cursor: pointer;
   border: 1px solid rgba(249,247,242,.16); background: rgba(249,247,242,.06);
-  animation: optIn .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 50ms);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  /* Sem animação de entrada que esconda a hora (ver nota em .opt): tem de dar sempre para tocar. */
   transition: transform .35s cubic-bezier(.3,1.6,.5,1), background-color .25s, color .25s, border-color .25s;
 }
 .hs b { font: 500 19px/1 var(--display); }

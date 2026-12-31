@@ -32,6 +32,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-PT" className={`${sans.variable} ${display.variable} ${serif.variable}`}>
       <body>
+        {/* Browsers in-app (Instagram/Facebook/Messenger) em iOS antigo às vezes não
+            correm animações com delay e deixavam botões presos invisíveis/sem toque.
+            Marcamos <html class="inapp"> antes do paint para desligar as animações de
+            entrada (ver globals.css). Corre cedo e sem bloquear. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var u=navigator.userAgent||"";if(/Instagram|FBAN|FBAV|FB_IAB|FBIOS|Messenger|Line\\//i.test(u)){document.documentElement.classList.add("inapp");}}catch(e){}',
+          }}
+        />
         <Script id="fb-pixel" strategy="afterInteractive">{`
           !function(f,b,e,v,n,t,s)
           {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
