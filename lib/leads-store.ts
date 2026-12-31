@@ -37,10 +37,15 @@ export type LeadRecord = {
   ref: string | null;
 };
 
-/** Grava o lead no armazém próprio. Devolve o id, ou null se o armazém estiver desligado. */
+/**
+ * Grava o lead no armazém próprio. Devolve { id, novo }:
+ *  - novo=true  → foi esta via a gravar (1.ª do envio duplo) → é altura de notificar
+ *  - novo=false → já existia (2.ª via) → devolve o id existente, não duplica nem notifica
+ * Devolve null se o armazém estiver desligado.
+ */
 export async function saveLead(
   rec: Omit<LeadRecord, "id" | "createdAt">,
-): Promise<string | null> {
+): Promise<{ id: string; novo: boolean } | null> {
   if (!redis) return null;
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   // Deduplicação: o lead é enviado por duas vias (beacon + fetch) e pode ser repetido.
@@ -52,7 +57,7 @@ export async function saveLead(
   const won = await redis.set(DEDUP(sig), id, { nx: true, ex: 3600 });
   if (won === null) {
     const existing = await redis.get<string>(DEDUP(sig));
-    return existing || null;
+    return existing ? { id: existing, novo: false } : null;
   }
   const full: LeadRecord = { ...rec, id, createdAt: new Date().toISOString() };
   const p = redis.multi();
@@ -60,7 +65,7 @@ export async function saveLead(
   p.lpush(LIST, id);
   p.ltrim(LIST, 0, MAX - 1);
   await p.exec();
-  return id;
+  return { id, novo: true };
 }
 
 /** Marca se o lead também chegou ao CRM principal (para a dupla verificação). */

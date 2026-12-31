@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { type Answers, visibleSteps, validateLead, digits } from "@/lib/form";
 import { crm, crmOn, respostas } from "@/lib/crm";
 import { saveLead, markCrm } from "@/lib/leads-store";
+import { notifyLead } from "@/lib/notify";
 
 export async function POST(req: Request) {
   let b: unknown;
@@ -41,9 +42,9 @@ export async function POST(req: Request) {
   // ARMAZÉM PRÓPRIO primeiro: grava o lead no nosso store (Vercel KV) ANTES de falar com
   // o CRM. Se o CRM estiver em baixo, a rede falhar ou a função for cortada, o lead fica
   // cá à mesma e aparece em /angariar/crm. É a dupla verificação pedida — zero perdas.
-  let kvId: string | null = null;
+  let kv: { id: string; novo: boolean } | null = null;
   try {
-    kvId = await saveLead({
+    kv = await saveLead({
       nome: String(lead.nome ?? ""),
       tel: String(lead.tel ?? ""),
       valor: String(lead.valor ?? ""),
@@ -79,10 +80,26 @@ export async function POST(req: Request) {
   }
 
   // Anota no armazém se o lead também chegou ao CRM principal (para comparar os dois).
-  if (kvId) { try { await markCrm(kvId, crmOk, ref || null); } catch {} }
+  if (kv) { try { await markCrm(kv.id, crmOk, ref || null); } catch {} }
+
+  // Aviso no telemóvel (tipo Shopify), só uma vez por lead — a 2.ª via do envio duplo
+  // não é "nova", por isso não repete. Best-effort: nunca faz cair o envio.
+  if (kv?.novo) {
+    const zonaTxt = [lead.freguesia, lead.concelho].filter(Boolean).join(", ");
+    const valorTxt = Number(digits(lead.valor)) ? `${Number(digits(lead.valor)).toLocaleString("pt-PT")} €` : "—";
+    const linhas = [
+      `🏠 Nova candidatura${crmOk ? "" : " ⚠️ (só no armazém — ver no /angariar/crm)"}`,
+      `👤 ${lead.nome || "—"}`,
+      `📞 +351 ${lead.tel}`,
+      `🏷️ ${[lead.tipo, lead.tipologia].filter(Boolean).join(" ")}`,
+      zonaTxt ? `📍 ${zonaTxt}` : "",
+      `💶 ${valorTxt}`,
+    ].filter(Boolean);
+    try { await notifyLead(linhas.join("\n")); } catch {}
+  }
 
   // Sucesso se o lead ficou guardado em QUALQUER sítio seguro (CRM ou armazém próprio).
   if (crmOk) return NextResponse.json({ ok: true, ref });
-  if (kvId) return NextResponse.json({ ok: true, ref: kvId, stored: "kv" });
+  if (kv) return NextResponse.json({ ok: true, ref: kv.id, stored: "kv" });
   return NextResponse.json({ ok: false, error: erro }, { status: 502 });
 }
